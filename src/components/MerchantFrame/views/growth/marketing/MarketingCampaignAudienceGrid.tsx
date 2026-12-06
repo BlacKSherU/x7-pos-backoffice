@@ -5,6 +5,7 @@ import type { MarketingCampaignAudience } from './marketing-campaign-audience-ty
 import {
   AUDIENCE_STATUS_META,
   deliveryPhases,
+  audienceTimestampParts,
   formatAudienceTimestamp,
   type DeliveryPhaseInfo,
   type DeliveryPhaseState,
@@ -45,20 +46,32 @@ const PHASE_ICON: Record<DeliveryPhaseState, { icon: string; className: string; 
 const PhaseCell: React.FC<{ rowId: number; info: DeliveryPhaseInfo }> = ({ rowId, info }) => {
   const { phase, state, at } = info;
   const marker = PHASE_ICON[state];
+  const parts = at ? audienceTimestampParts(at) : null;
   return (
     <td className="px-3 py-3 align-top">
       <div
         data-testid={`audience-${rowId}-phase-${phase.key}`}
         data-phase-state={state}
-        className="flex items-center gap-1.5 whitespace-nowrap font-poppins"
+        className="flex items-start gap-1.5 whitespace-nowrap font-poppins"
       >
         <span className={`material-symbols-outlined text-[16px] ${marker.className}`} aria-hidden="true">
           {marker.icon}
         </span>
         <span className="sr-only">{`${phase.label}: ${marker.srText}`}</span>
         {state === 'reached' && at ? (
-          <time dateTime={at} className="text-xs text-[#1d1c17] tabular-nums">
-            {formatAudienceTimestamp(at)}
+          <time
+            dateTime={at}
+            title={formatAudienceTimestamp(at)}
+            className="flex flex-col text-xs leading-tight text-[#1d1c17] tabular-nums"
+          >
+            {parts ? (
+              <>
+                <span>{parts.date}</span>
+                <span className="text-[11px] text-[#8c857b]">{parts.time}</span>
+              </>
+            ) : (
+              formatAudienceTimestamp(at)
+            )}
           </time>
         ) : state === 'reached' ? (
           <span className="text-[11px] italic text-[#8c857b]">No timestamp</span>

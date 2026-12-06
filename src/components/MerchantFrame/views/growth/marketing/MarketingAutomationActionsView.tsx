@@ -14,6 +14,7 @@ import { actionTypeLabel } from './marketing-automation-actions-format';
 import { MarketingAutomationActionsHeader } from './MarketingAutomationActionsHeader';
 import { MarketingAutomationActionsGrid } from './MarketingAutomationActionsGrid';
 import { MarketingAutomationActionFormDrawer } from './MarketingAutomationActionFormDrawer';
+import { MARKETING_HUB_ID } from './marketing-navigation';
 
 export interface MarketingAutomationActionsViewProps {
   /** Navegación SPA de MerchantFrame (featureId de destino). */
@@ -32,7 +33,7 @@ export interface MarketingAutomationActionsViewProps {
  * La barra inferior MarketingNavHub, con AUTOMATION ACTIONS activa, la monta MerchantFrame:
  * el padding inferior evita que tape las últimas filas.
  */
-export const MarketingAutomationActionsView: React.FC<MarketingAutomationActionsViewProps> = () => {
+export const MarketingAutomationActionsView: React.FC<MarketingAutomationActionsViewProps> = ({ onNavigate }) => {
   const [actions, setActions] = useState<MarketingAutomationAction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -118,6 +119,7 @@ export const MarketingAutomationActionsView: React.FC<MarketingAutomationActions
         error={error}
         onAddAction={() => setFormOpen(true)}
         onRefresh={reload}
+        onBackToHub={onNavigate ? () => onNavigate(MARKETING_HUB_ID) : undefined}
       />
 
       <MarketingAutomationActionsGrid

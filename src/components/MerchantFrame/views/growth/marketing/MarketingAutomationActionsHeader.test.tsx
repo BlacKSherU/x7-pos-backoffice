@@ -23,6 +23,14 @@ function renderHeader(overrides: Partial<MarketingAutomationActionsHeaderProps> 
 afterEach(cleanup);
 
 describe('MarketingAutomationActionsHeader (Historia 8)', () => {
+  it('shares the marketing screen header: breadcrumb and back link to the hub', async () => {
+    const onBackToHub = vi.fn();
+    renderHeader({ onBackToHub });
+    expect(screen.getByTestId('marketing-breadcrumb')).toHaveTextContent('Growth / Marketing / Automation Actions');
+    await userEvent.click(screen.getByRole('button', { name: 'MARKETING SYSTEM COMMAND HUB' }));
+    expect(onBackToHub).toHaveBeenCalledTimes(1);
+  });
+
   describe('Criterio: renders title AUTOMATION ACTIONS WORKFLOW HUB', () => {
     it('renders the exact title as the page heading', () => {
       renderHeader();

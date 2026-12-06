@@ -2,6 +2,7 @@ import React, { useId, useMemo } from 'react';
 import type { MarketingAutomationAction } from './marketing-automation-actions-types';
 import { actionTypeIcon, actionTypeLabel } from './marketing-automation-actions-format';
 import { computeAutomationActionMetrics, formatSequenceDepth } from './marketing-automation-actions-metrics';
+import { MarketingBackToHubButton, MarketingBreadcrumb } from './MarketingScreenChrome';
 
 export const AUTOMATION_ACTIONS_HUB_TITLE = 'AUTOMATION ACTIONS WORKFLOW HUB';
 export const ADD_AUTOMATION_ACTION_LABEL = '+ ADD AUTOMATION ACTION';
@@ -14,6 +15,8 @@ export interface MarketingAutomationActionsHeaderProps {
   /** + ADD AUTOMATION ACTION: abre el panel de alta. */
   onAddAction: () => void;
   onRefresh?: () => void;
+  /** Vuelve al MARKETING SYSTEM COMMAND HUB. */
+  onBackToHub?: () => void;
 }
 
 type KpiAccent = 'red' | 'emerald' | 'amber' | 'zinc';
@@ -67,6 +70,7 @@ export const MarketingAutomationActionsHeader: React.FC<MarketingAutomationActio
   error,
   onAddAction,
   onRefresh,
+  onBackToHub,
 }) => {
   const byTypeLabelId = useId();
   const metrics = useMemo(() => computeAutomationActionMetrics(actions), [actions]);
@@ -81,12 +85,8 @@ export const MarketingAutomationActionsHeader: React.FC<MarketingAutomationActio
     >
       <div className="px-5 sm:px-6 pt-5 pb-4 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 text-[11px] font-bold text-[#ae001a] tracking-wider uppercase font-poppins">
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              account_tree
-            </span>
-            <span>Growth / Marketing / Automation Actions</span>
-          </div>
+          {onBackToHub && <MarketingBackToHubButton onClick={onBackToHub} />}
+          <MarketingBreadcrumb icon="account_tree" screen="Automation Actions" />
           <h1 className="mt-1 text-xl md:text-2xl font-black text-[#1d1c17] tracking-tight leading-tight break-words font-poppins">
             {AUTOMATION_ACTIONS_HUB_TITLE}
           </h1>

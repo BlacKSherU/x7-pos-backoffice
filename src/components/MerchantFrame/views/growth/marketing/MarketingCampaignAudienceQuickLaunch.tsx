@@ -3,6 +3,7 @@ import { AppModal, ModalFormFooter } from '@/shared/components/AppModal';
 import type { BulkAudienceResult, MarketingCampaignAudience } from './marketing-campaign-audience-types';
 import { deleteAudienceRows, retryAudienceDispatches } from './marketing-campaign-audience-api';
 import { downloadAudienceCsv, isBouncedAudience, isFailedAudience } from './marketing-campaign-audience-quick-actions';
+import { MarketingQuickLaunchBar, QUICK_LAUNCH_BUTTON_CLASS } from './MarketingScreenChrome';
 
 export interface MarketingCampaignAudienceQuickLaunchProps {
   /** Filas sobre las que actúan las acciones: las que pasan la búsqueda y los chips del header. */
@@ -23,8 +24,7 @@ type QuickAction = 'retry' | 'clear';
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-const BUTTON_CLASS =
-  'quick-launch-btn px-4 py-2 bg-white text-[#1d1c17] font-bold text-label-caps border-b-4 border-[#ae001a] hover:text-[#ae001a] hover:-translate-y-0.5 transition-colors duration-200 rounded flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+const BUTTON_CLASS = QUICK_LAUNCH_BUTTON_CLASS;
 
 const QuickLaunchButton: React.FC<{
   label: string;
@@ -121,19 +121,12 @@ export const MarketingCampaignAudienceQuickLaunch: React.FC<MarketingCampaignAud
 
   return (
     <>
-      <div
-        role="toolbar"
-        aria-label="Campaign Audience quick launch"
-        data-testid="marketing-campaign-audience-quick-launch"
-        className="sticky bottom-[56px] z-30 bg-[#2a2a2a] rounded-xl shadow-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 font-poppins"
+      <MarketingQuickLaunchBar
+        label="Campaign Audience quick launch"
+        testId="marketing-campaign-audience-quick-launch"
+        description={`Acting on ${scope} · ${failedRows.length} failed · ${bouncedRows.length} bounced`}
+        descriptionTestId="audience-quick-launch-scope"
       >
-        <div className="min-w-0">
-          <h3 className="!text-white font-bold text-sm tracking-wide uppercase">Quick Launch</h3>
-          <p className="text-white/60 text-xs" data-testid="audience-quick-launch-scope">
-            {`Acting on ${scope} · ${failedRows.length} failed · ${bouncedRows.length} bounced`}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
           <QuickLaunchButton
             label="RETRY FAILED DISPATCHES"
             icon="replay"
@@ -158,8 +151,7 @@ export const MarketingCampaignAudienceQuickLaunch: React.FC<MarketingCampaignAud
             disabled={locked || bouncedRows.length === 0}
             onClick={() => setConfirmingClear(true)}
           />
-        </div>
-      </div>
+      </MarketingQuickLaunchBar>
 
       {confirmingClear && (
         <AppModal

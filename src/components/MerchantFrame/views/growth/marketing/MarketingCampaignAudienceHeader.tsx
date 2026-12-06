@@ -8,7 +8,7 @@ import {
   type AudienceTrackingState,
 } from './marketing-campaign-audience-metrics';
 import { AUDIENCE_STATUS_META } from './marketing-campaign-audience-format';
-import { MARKETING_HUB_LABEL } from './marketing-navigation';
+import { MarketingBackToHubButton, MarketingBreadcrumb } from './MarketingScreenChrome';
 
 export interface MarketingCampaignAudienceHeaderProps {
   /** Toda la audiencia del merchant (todas las páginas): las métricas no siguen los filtros. */
@@ -107,22 +107,8 @@ export const MarketingCampaignAudienceHeader: React.FC<MarketingCampaignAudience
     >
       <div className="px-5 sm:px-6 pt-5 pb-4 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <button
-            type="button"
-            onClick={onBackToHub}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 -ml-1 mb-3 rounded text-[10.5px] font-bold uppercase tracking-widest text-[#ae001a] hover:bg-[#ae001a] hover:text-white transition-colors duration-200 cursor-pointer font-poppins text-left"
-          >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-              arrow_back
-            </span>
-            {MARKETING_HUB_LABEL}
-          </button>
-          <div className="flex items-center gap-2 text-[11px] font-bold text-[#ae001a] tracking-wider uppercase font-poppins">
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              groups
-            </span>
-            <span>Growth / Marketing / Campaign Audience</span>
-          </div>
+          <MarketingBackToHubButton onClick={onBackToHub} />
+          <MarketingBreadcrumb icon="groups" screen="Campaign Audience" />
           <h1 className="mt-1 text-xl md:text-2xl font-black text-[#1d1c17] tracking-tight leading-tight break-words font-poppins">
             CAMPAIGN AUDIENCE TRACKING HUB
           </h1>
@@ -233,7 +219,7 @@ export const MarketingCampaignAudienceHeader: React.FC<MarketingCampaignAudience
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative w-full sm:max-w-sm">
+          <div className="relative w-full sm:max-w-md">
             <span
               className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#8c857b] text-[20px]"
               aria-hidden="true"

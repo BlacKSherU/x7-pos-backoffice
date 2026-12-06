@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calledRoutes, fakeBackend, jsonResponse } from '@/test/fetch';
@@ -38,12 +38,22 @@ afterEach(() => {
 });
 
 describe('MarketingAutomationsView — título del workspace', () => {
-  it('mantiene el h1 "Marketing Automations" y no monta ninguna NavHub propia', async () => {
+  it('mantiene el h1 MARKETING AUTOMATIONS (en mayúsculas como las demás pantallas) y no monta NavHub propia', async () => {
     vi.stubGlobal('fetch', backend());
     render(<MarketingAutomationsView />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Marketing Automations' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'MARKETING AUTOMATIONS' })).toBeInTheDocument();
     await screen.findByTestId('automation-row-1');
     expect(screen.queryByTestId('marketing-nav-hub')).not.toBeInTheDocument();
+  });
+
+  it('comparte la cabecera de las pantallas de marketing: ruta y regreso al hub', async () => {
+    vi.stubGlobal('fetch', backend());
+    const onNavigate = vi.fn();
+    render(<MarketingAutomationsView onNavigate={onNavigate} />);
+    expect(screen.getByTestId('marketing-breadcrumb')).toHaveTextContent('Growth / Marketing / Automations');
+    fireEvent.click(screen.getByRole('button', { name: 'MARKETING SYSTEM COMMAND HUB' }));
+    expect(onNavigate).toHaveBeenCalledWith('marketing-system-hub');
+    await screen.findByTestId('automation-row-1');
   });
 });
 

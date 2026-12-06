@@ -17,11 +17,16 @@ import { MarketingAutomationsGrid } from './MarketingAutomationsGrid';
 import { ConfirmDeleteAutomationDialog, MarketingAutomationDetailsDrawer } from './MarketingAutomationDetailsDrawer';
 import { MarketingAutomationFormDrawer } from './MarketingAutomationFormDrawer';
 import { MarketingAutomationsQuickLaunch } from './MarketingAutomationsQuickLaunch';
+import { MarketingBackToHubButton, MarketingBreadcrumb } from './MarketingScreenChrome';
+import { MARKETING_HUB_ID } from './marketing-navigation';
 
 export interface MarketingAutomationsViewProps {
   /** Navegación SPA de MerchantFrame (featureId de destino). */
   onNavigate?: (featureId: string) => void;
 }
+
+/** Título de la pantalla, en mayúsculas como el de las otras pantallas del Marketing System. */
+export const MARKETING_AUTOMATIONS_TITLE = 'MARKETING AUTOMATIONS';
 
 const PAGE_SIZE = 10;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -37,7 +42,7 @@ const filterControlClass =
  * TEST y EXPORT AUTOMATION CONFIG CSV. La barra inferior MarketingNavHub, con AUTOMATIONS activa,
  * la monta MerchantFrame.
  */
-export const MarketingAutomationsView: React.FC<MarketingAutomationsViewProps> = () => {
+export const MarketingAutomationsView: React.FC<MarketingAutomationsViewProps> = ({ onNavigate }) => {
   // Filtros
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
@@ -186,14 +191,10 @@ export const MarketingAutomationsView: React.FC<MarketingAutomationsViewProps> =
         data-testid="marketing-automations-title"
         className="bg-white border border-[#e8e2d8] rounded-xl shadow-sm px-5 sm:px-6 py-5 font-poppins w-full min-w-0"
       >
-        <div className="flex items-center gap-2 text-[11px] font-bold text-[#ae001a] tracking-wider uppercase font-poppins">
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-            smart_toy
-          </span>
-          <span>Growth / Marketing System</span>
-        </div>
-        <h1 className="mt-1 text-xl md:text-2xl font-black text-[#1d1c17] tracking-tight leading-tight font-poppins">
-          Marketing Automations
+        {onNavigate && <MarketingBackToHubButton onClick={() => onNavigate(MARKETING_HUB_ID)} />}
+        <MarketingBreadcrumb icon="smart_toy" screen="Automations" />
+        <h1 className="mt-1 text-xl md:text-2xl font-black text-[#1d1c17] tracking-tight leading-tight break-words font-poppins">
+          {MARKETING_AUTOMATIONS_TITLE}
         </h1>
         <p className="mt-1 text-sm text-[#5f5e5e] max-w-3xl leading-relaxed font-poppins">
           Rules that run a marketing action (email, SMS, coupon or segment move) when a customer event occurs: a paid

@@ -81,6 +81,19 @@ export function deliveryPhases(row: MarketingCampaignAudience): DeliveryPhaseInf
 }
 
 /** "Dec 01, 2026, 10:00 AM" (hora local) o "—". */
+/**
+ * Fecha y hora por separado para las celdas de fase del grid (dos líneas): así las cuatro
+ * columnas de fase caben a 1440 px sin scroll horizontal. null si el valor no es una fecha.
+ */
+export function audienceTimestampParts(value: string): { date: string; time: string } | null {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return {
+    date: date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: '2-digit' }),
+    time: date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+  };
+}
+
 export function formatAudienceTimestamp(value: string | null): string {
   if (!value) return '—';
   const date = new Date(value);

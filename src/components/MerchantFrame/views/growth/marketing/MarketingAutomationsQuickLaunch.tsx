@@ -3,6 +3,7 @@ import { listAllMarketingAutomations } from './marketing-automations-api';
 import type { MarketingAutomation } from './marketing-automations-types';
 import { automationsConfigFilename, buildAutomationsConfigCsv, downloadCsv } from './marketing-automations-helpers';
 import { PauseAllAutomationsModal, RunTriggerTestModal } from './MarketingAutomationsQuickLaunchModals';
+import { MarketingQuickLaunchBar, QUICK_LAUNCH_BUTTON_CLASS } from './MarketingScreenChrome';
 
 export interface MarketingAutomationsQuickLaunchProps {
   /** Tras PAUSE ALL AUTOMATIONS: automatizaciones que quedaron en active = false (refresca el grid). */
@@ -13,8 +14,7 @@ export interface MarketingAutomationsQuickLaunchProps {
 
 type QuickLaunchModal = 'pause-all' | 'trigger-test' | null;
 
-const BUTTON_CLASS =
-  'quick-launch-btn px-4 py-2 bg-white text-[#1d1c17] font-bold text-label-caps border-b-4 border-[#ae001a] hover:text-[#ae001a] hover:-translate-y-0.5 transition-colors duration-200 rounded flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+const BUTTON_CLASS = QUICK_LAUNCH_BUTTON_CLASS;
 
 /**
  * Quick Launch de Marketing Automations (Historia 9): barra anclada justo encima de la
@@ -52,17 +52,11 @@ export const MarketingAutomationsQuickLaunch: React.FC<MarketingAutomationsQuick
 
   return (
     <>
-      <div
-        role="toolbar"
-        aria-label="Marketing Automations quick launch"
-        data-testid="marketing-automations-quick-launch"
-        className="sticky bottom-[56px] z-30 bg-[#2a2a2a] rounded-xl shadow-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 font-poppins"
+      <MarketingQuickLaunchBar
+        label="Marketing Automations quick launch"
+        testId="marketing-automations-quick-launch"
+        description="Pause every rule, dry-run a trigger or export the configuration."
       >
-        <div className="min-w-0">
-          <h3 className="!text-white font-bold text-sm tracking-wide uppercase">Quick Launch</h3>
-          <p className="text-white/60 text-xs">Pause every rule, dry-run a trigger or export the configuration.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
           <button type="button" className={BUTTON_CLASS} onClick={() => setModal('pause-all')}>
             <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
               pause_circle
@@ -87,8 +81,7 @@ export const MarketingAutomationsQuickLaunch: React.FC<MarketingAutomationsQuick
             </span>
             EXPORT AUTOMATION CONFIG CSV
           </button>
-        </div>
-      </div>
+      </MarketingQuickLaunchBar>
 
       {modal === 'pause-all' && (
         <PauseAllAutomationsModal
