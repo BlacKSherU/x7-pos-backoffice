@@ -49,3 +49,16 @@ export const MARKETING_FEATURE_LINKS: readonly MarketingFeatureLink[] = [
 
 export const isMarketingFeature = (featureId: string): featureId is MarketingFeatureId =>
   MARKETING_FEATURE_LINKS.some((feature) => feature.featureId === featureId);
+
+/** URL del MARKETING SYSTEM COMMAND HUB (la misma que usa el menú lateral). */
+export const MARKETING_HUB_PATH = `/app/${MARKETING_APP_ID}`;
+
+/**
+ * URL propia de una pantalla del Marketing System o de su hub; null para cualquier otra.
+ * La navegación SPA (hub, NavHub) lleva a esta URL en vez de a /dashboard: así la barra de
+ * direcciones coincide con el href de los enlaces y la pantalla se puede recargar o compartir.
+ */
+export function marketingPathForFeature(featureId: string): string | null {
+  if (featureId === MARKETING_HUB_ID) return MARKETING_HUB_PATH;
+  return MARKETING_FEATURE_LINKS.find((feature) => feature.featureId === featureId)?.path ?? null;
+}

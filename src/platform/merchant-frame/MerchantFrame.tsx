@@ -37,7 +37,11 @@ import type { SupplierPayment } from '@/modules/finance-hr/accounts-payable/type
 import { navHubById, navHubForFeature, setAuthorizedFeatures } from '@/platform/navigation/module-nav-hubs';
 import { ModuleNavHubBar } from '@/platform/merchant-frame/layout/ModuleNavHubBar';
 import { MarketingNavHub } from '@/components/MerchantFrame/views/growth/marketing/MarketingNavHub';
-import { MARKETING_APP_ID } from '@/components/MerchantFrame/views/growth/marketing/marketing-navigation';
+import {
+  MARKETING_APP_ID,
+  MARKETING_CATEGORY,
+  marketingPathForFeature,
+} from '@/components/MerchantFrame/views/growth/marketing/marketing-navigation';
 import { GenericModuleNavHub } from '@/platform/navigation/GenericModuleNavHub';
 import { clearAuthSession, getStoredUser, setPreviewUserRole } from '@/platform/auth/lib/auth-storage';
 import { getNavFromPath, resolveStaffTarget } from '@/platform/merchant-frame/merchant-routes';
@@ -138,8 +142,14 @@ export const MerchantFrame: React.FC = () => {
     setAllocationsContext(null);
     setActiveTab(featureId);
     const saasPath = pathForPlatformSaasTab(featureId);
+    const marketingPath = marketingPathForFeature(featureId);
     if (saasPath) {
       if (location.pathname !== saasPath) navigate(saasPath);
+    } else if (marketingPath) {
+      // Las pantallas del Marketing System conservan su URL propia (/app/marketing-system/...)
+      if (location.pathname !== marketingPath) {
+        navigate(marketingPath, { state: { activeTab: featureId, activeCategory: MARKETING_CATEGORY } });
+      }
     } else if (location.pathname !== '/dashboard') {
       navigate('/dashboard', { state: { activeTab: featureId, activeCategory } });
     }

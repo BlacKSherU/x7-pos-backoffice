@@ -2,7 +2,12 @@ import { isValidElement } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MarketingNavHub } from './MarketingNavHub';
-import { MARKETING_FEATURE_LINKS, MARKETING_HUB_ID } from './marketing-navigation';
+import {
+  MARKETING_FEATURE_LINKS,
+  MARKETING_HUB_ID,
+  MARKETING_HUB_PATH,
+  marketingPathForFeature,
+} from './marketing-navigation';
 import { MarketingCampaignsView } from './MarketingCampaignsView';
 import { MarketingAutomationActionsView } from './MarketingAutomationActionsView';
 import { MarketingAutomationsView } from './MarketingAutomationsView';
@@ -162,6 +167,15 @@ describe('MarketingNavHub — Marketing Automations (Historia 7)', () => {
       fireEvent.click(within(nav).getByRole('link', { name: label }));
       expect(onNavigate).toHaveBeenLastCalledWith(featureId);
     }
+  });
+
+  it('SPA navigation keeps each screen URL equal to its anchor href (not /dashboard)', () => {
+    for (const [, featureId] of EXPECTED) {
+      expect(marketingPathForFeature(featureId)).toBe(`/app/marketing-system/${featureId}`);
+    }
+    expect(marketingPathForFeature(MARKETING_HUB_ID)).toBe(MARKETING_HUB_PATH);
+    expect(MARKETING_HUB_PATH).toBe('/app/marketing-system');
+    expect(marketingPathForFeature('receipt-orders')).toBeNull();
   });
 
   it('visually distinguishes Marketing Automation as the active screen', () => {
