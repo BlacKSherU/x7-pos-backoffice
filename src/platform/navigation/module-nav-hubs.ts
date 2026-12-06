@@ -456,9 +456,9 @@ export const MODULE_NAV_HUBS: ModuleNavHub[] = [
     icon: 'campaign',
     description: 'Omnichannel campaigns, automated drip workflows, audience segmentation cohorts, and promotional coupons.',
     items: [
-      { featureId: 'marketing-campaign', label: 'Omnichannel Marketing Campaigns', icon: 'campaign', live: false, description: 'Design and broadcast promotional email, SMS, and push notification campaigns with conversion tracking.' },
       { featureId: 'marketing-automation', label: 'Automated Marketing Workflows', icon: 'smart_toy', live: false, description: 'Automate customer re-engagement journeys, welcome onboarding sequences, and post-dining review requests.' },
       { featureId: 'marketing-automation-action', label: 'Marketing Automation Actions', icon: 'play_arrow', live: false, description: 'Configure automated message dispatches, coupon distribution webhooks, customer tagging, and webhook notifications.' },
+      { featureId: 'marketing-campaign', label: 'Omnichannel Marketing Campaigns', icon: 'campaign', live: true, description: 'Design and broadcast promotional email, SMS, and push notification campaigns with conversion tracking.' },
       { featureId: 'marketing-campaign-audience', label: 'Target Campaign Audiences', icon: 'groups', live: false, description: 'Filter customer recipient pools by dining frequency, average check size, preferred categories, and channel preferences.' },
       { featureId: 'marketing-coupon', label: 'Promotional Marketing Coupons', icon: 'confirmation_number', live: false, description: 'Generate campaign promo codes, first-time diner incentives, limited-time holiday offers, and tracking tags.' },
       { featureId: 'marketing-coupon-redemption', label: 'Marketing Coupon Redemptions', icon: 'redeem', live: false, description: 'Analyze redeemed promotional offers, revenue generated per coupon campaign, and average ticket lift.' },

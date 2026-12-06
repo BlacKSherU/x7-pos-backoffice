@@ -4,6 +4,10 @@ import {
   PLATFORM_SAAS_CATEGORY,
   matchPlatformSaasRoute,
 } from '@/modules/platform-saas/companies/lib/platform-saas-routes';
+import {
+  MARKETING_CATEGORY,
+  MARKETING_FEATURE_LINKS,
+} from '@/components/MerchantFrame/views/growth/marketing/marketing-navigation';
 
 /**
  * Rutas del backoffice del merchant. Todas renderizan MerchantFrame; la URL solo decide qué
@@ -70,6 +74,11 @@ const EXACT_ROUTES: Record<string, RouteNav> = Object.fromEntries([
   ...routes('core', 'billing-inventory-sync', '/billing/inventory-sync', '/app/billing-transactions/billing-inventory-sync'),
   ...routes('core', 'receipt-orders', '/app/billing-transactions/receipt-orders', '/billing/receipts'),
   ...routes('core', 'billing-reports', '/app/billing-transactions/billing-reports'),
+
+  // Growth - Marketing System: URL directa de cada pantalla (/app/marketing-system/<featureId>)
+  ...MARKETING_FEATURE_LINKS.flatMap((feature) =>
+    routes(MARKETING_CATEGORY, feature.featureId, feature.path),
+  ),
 
   // Personal: turnos y asistencia
   ...routes(OPS, 'staff-roster', '/staff-management/schedule/roster'),

@@ -11,6 +11,11 @@ export interface NavHubItem {
   active?: boolean;
   /** Muestra `label` tal cual, sin abreviarlo (formatNavHubLabel quita prefijos como COMPANY). */
   keepLabel?: boolean;
+  /**
+   * URL de la pantalla. Con `href` la opción se pinta como enlace `<a>` real (se puede abrir en
+   * otra pestaña o copiar); el clic normal sigue navegando dentro de la SPA con `onClick`.
+   */
+  href?: string;
   onClick: () => void;
 }
 
@@ -630,21 +635,13 @@ export const NavHubBar: React.FC<NavHubBarProps> = ({
           {visibleItems.map((item) => {
             const isActive = item.active || (activeModuleId ? item.id === activeModuleId : false);
             const displayLabel = item.keepLabel ? item.label : formatNavHubLabel(item.label, item.id);
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  scrollToPageTop();
-                  item.onClick();
-                }}
-                aria-current={isActive ? 'page' : undefined}
-                className={`px-1.5 lg:px-2 py-1 rounded text-[10px] lg:text-[11px] tracking-tight transition-colors duration-200 flex items-center gap-0.5 sm:gap-1 cursor-pointer font-sans select-none whitespace-nowrap shrink-0 ${
-                  isActive
-                    ? 'bg-[#ae001a] text-white font-bold shadow-xs'
-                    : 'font-semibold text-zinc-300 hover:text-[#ae001a] hover:bg-zinc-800'
-                }`}
-              >
+            const className = `px-1.5 lg:px-2 py-1 rounded text-[10px] lg:text-[11px] tracking-tight transition-colors duration-200 flex items-center gap-0.5 sm:gap-1 cursor-pointer font-sans select-none whitespace-nowrap shrink-0 ${
+              isActive
+                ? 'bg-[#ae001a] text-white font-bold shadow-xs'
+                : 'font-semibold text-zinc-300 hover:text-[#ae001a] hover:bg-zinc-800'
+            }`;
+            const content = (
+              <>
                 {item.icon && (
                   <span className="material-symbols-outlined text-[13px] sm:text-[14px] lg:text-[15px] shrink-0" aria-hidden="true">{item.icon}</span>
                 )}
@@ -656,6 +653,50 @@ export const NavHubBar: React.FC<NavHubBarProps> = ({
                 >
                   {displayLabel}
                 </span>
+              </>
+            );
+
+            if (item.href) {
+              return (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  onClick={(event) => {
+                    // Ctrl/Cmd/Shift/clic central: el navegador abre la URL en otra pestaña o ventana.
+                    if (
+                      event.defaultPrevented ||
+                      event.button !== 0 ||
+                      event.metaKey ||
+                      event.ctrlKey ||
+                      event.shiftKey ||
+                      event.altKey
+                    ) {
+                      return;
+                    }
+                    event.preventDefault();
+                    scrollToPageTop();
+                    item.onClick();
+                  }}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`${className} no-underline`}
+                >
+                  {content}
+                </a>
+              );
+            }
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  scrollToPageTop();
+                  item.onClick();
+                }}
+                aria-current={isActive ? 'page' : undefined}
+                className={className}
+              >
+                {content}
               </button>
             );
           })}

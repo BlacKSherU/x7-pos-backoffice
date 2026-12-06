@@ -36,6 +36,8 @@ import type { JournalEntry } from '@/modules/core/financial-engine/types/account
 import type { SupplierPayment } from '@/modules/finance-hr/accounts-payable/types/accounts-payable';
 import { navHubById, navHubForFeature, setAuthorizedFeatures } from '@/platform/navigation/module-nav-hubs';
 import { ModuleNavHubBar } from '@/platform/merchant-frame/layout/ModuleNavHubBar';
+import { MarketingNavHub } from '@/components/MerchantFrame/views/growth/marketing/MarketingNavHub';
+import { MARKETING_APP_ID } from '@/components/MerchantFrame/views/growth/marketing/marketing-navigation';
 import { GenericModuleNavHub } from '@/platform/navigation/GenericModuleNavHub';
 import { clearAuthSession, getStoredUser, setPreviewUserRole } from '@/platform/auth/lib/auth-storage';
 import { getNavFromPath, resolveStaffTarget } from '@/platform/merchant-frame/merchant-routes';
@@ -1186,11 +1188,16 @@ export const MerchantFrame: React.FC = () => {
           {moduleNavHub ? (
             <>
               <div aria-hidden="true" className="h-16 shrink-0" />
-              <ModuleNavHubBar
-                hub={moduleNavHub}
-                currentFeatureId={activeTab}
-                onNavigate={navigateToFeature}
-              />
+              {moduleNavHub.appId === MARKETING_APP_ID ? (
+                // Marketing System: barra propia con enlaces directos a sus 9 pantallas.
+                <MarketingNavHub activeFeatureId={activeTab} onNavigate={navigateToFeature} />
+              ) : (
+                <ModuleNavHubBar
+                  hub={moduleNavHub}
+                  currentFeatureId={activeTab}
+                  onNavigate={navigateToFeature}
+                />
+              )}
             </>
           ) : isPlatformSaasContextTab(activeTab) ? (
             // Las vistas /platform-saas/... montan su propia barra inferior (SaasNavBar): mismo hueco.

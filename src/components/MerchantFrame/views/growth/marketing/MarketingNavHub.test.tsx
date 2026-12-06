@@ -1,0 +1,97 @@
+import { isValidElement } from 'react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MarketingNavHub } from './MarketingNavHub';
+import { MARKETING_FEATURE_LINKS, MARKETING_HUB_ID } from './marketing-navigation';
+import { MarketingCampaignsView } from './MarketingCampaignsView';
+import { navHubForFeature } from '@/platform/navigation/module-nav-hubs';
+import { getNavFromPath } from '@/platform/merchant-frame/merchant-routes';
+import {
+  renderMerchantView,
+  type MerchantViewContext,
+} from '@/platform/merchant-frame/merchant-view-registry';
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+const renderHub = (activeFeatureId: string, onNavigate = vi.fn()) => {
+  render(<MarketingNavHub activeFeatureId={activeFeatureId} onNavigate={onNavigate} />);
+  return {
+    onNavigate,
+    nav: screen.getByRole('navigation', { name: 'Marketing System module navigation' }),
+  };
+};
+
+/** Verifica que solo `label` esté resaltada: fondo #ae001a, subrayado y aria-current. */
+const expectOnlyActive = (nav: HTMLElement, label: string) => {
+  const active = within(nav).getByRole('link', { name: label });
+  expect(active).toHaveAttribute('aria-current', 'page');
+  expect(active).toHaveClass('bg-[#ae001a]', 'text-white', 'font-bold');
+  const underline = active.querySelector('[data-active-indicator="underline"]');
+  expect(underline).not.toBeNull();
+  expect(underline).toHaveClass('underline', 'decoration-2');
+
+  const others = within(nav)
+    .getAllByRole('link')
+    .filter((anchor) => anchor !== active);
+  expect(others).toHaveLength(MARKETING_FEATURE_LINKS.length - 1);
+  for (const other of others) {
+    expect(other).not.toHaveAttribute('aria-current');
+    expect(other).not.toHaveClass('bg-[#ae001a]');
+    expect(other.querySelector('[data-active-indicator]')).toBeNull();
+  }
+};
+
+const viewContext = () =>
+  ({ navigateToFeature: vi.fn(), onNavigate: vi.fn() }) as unknown as MerchantViewContext;
+
+describe('MarketingNavHub — Marketing Campaigns (Historia 1)', () => {
+  it('highlights the Campaigns tab as the active state', () => {
+    const { nav } = renderHub('marketing-campaign');
+    expect(nav).toHaveAttribute('data-active-feature', 'marketing-campaign');
+    expectOnlyActive(nav, 'Campaigns');
+  });
+
+  it('is a persistent footer anchored to the bottom of the screen', () => {
+    const { nav } = renderHub('marketing-campaign');
+    expect(nav.firstElementChild).toHaveClass('fixed', 'bottom-0');
+  });
+
+  it('navigates across marketing sub-modules without reloading the page', () => {
+    const { nav, onNavigate } = renderHub('marketing-campaign');
+
+    const automations = within(nav).getByRole('link', { name: 'Automations' });
+    const notPrevented = fireEvent.click(automations);
+    expect(notPrevented).toBe(false); // preventDefault: SPA, sin recarga
+    expect(onNavigate).toHaveBeenCalledWith('marketing-automation');
+
+    fireEvent.click(within(nav).getByRole('button', { name: 'MARKETING SYSTEM COMMAND HUB' }));
+    expect(onNavigate).toHaveBeenLastCalledWith(MARKETING_HUB_ID);
+  });
+
+  it('lets the browser open a tab in a new window with Ctrl/Cmd + click', () => {
+    const { nav, onNavigate } = renderHub('marketing-campaign');
+    const segments = within(nav).getByRole('link', { name: 'Segments' });
+    expect(fireEvent.click(segments, { ctrlKey: true })).toBe(true);
+    expect(fireEvent.click(segments, { metaKey: true })).toBe(true);
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('Marketing Campaigns is a live option of the Marketing System hub with its own view', () => {
+    const hub = navHubForFeature('marketing-campaign');
+    expect(hub?.appId).toBe('marketing-system');
+    expect(hub?.items.find((item) => item.featureId === 'marketing-campaign')?.live).toBe(true);
+
+    const node = renderMerchantView('marketing-campaign', viewContext());
+    expect(isValidElement(node) && node.type).toBe(MarketingCampaignsView);
+  });
+
+  it('opens the Campaigns screen from its deep link', () => {
+    expect(getNavFromPath('/app/marketing-system/marketing-campaign')).toEqual({
+      category: 'growth',
+      tab: 'marketing-campaign',
+    });
+  });
+});
