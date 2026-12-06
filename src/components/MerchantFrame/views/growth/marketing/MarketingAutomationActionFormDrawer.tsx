@@ -10,7 +10,7 @@ import {
   type MarketingAutomationActionType,
   type MarketingAutomationOption,
 } from './marketing-automation-actions-types';
-import { actionTypeLabel } from './marketing-automation-actions-format';
+import { actionTypeLabel, formatDelaySeconds } from './marketing-automation-actions-format';
 
 /** Columnas int de Postgres (sequence, delay_seconds). */
 const INT_MAX = 2_147_483_647;
@@ -345,8 +345,10 @@ export const MarketingAutomationActionFormDrawer: React.FC<MarketingAutomationAc
                   placeholder="0"
                 />
                 {!errors.delaySeconds && (
-                  <p className="text-[11px] text-[#8c857b] leading-snug">
-                    Wait before this step runs. Empty or 0 runs it immediately.
+                  <p className="text-[11px] text-[#8c857b] leading-snug" data-testid="automation-action-delay-preview">
+                    {isWholeNumber(delaySeconds) && Number(delaySeconds) > 0
+                      ? `Waits ${formatDelaySeconds(Number(delaySeconds))} before this step runs.`
+                      : 'Wait before this step runs. Empty or 0 runs it immediately.'}
                   </p>
                 )}
               </div>

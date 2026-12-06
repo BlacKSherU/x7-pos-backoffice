@@ -66,3 +66,101 @@ export function actionTypeIcon(type: string): string {
 export function actionTypeBadge(type: string): string {
   return isKnownType(type) ? ACTION_TYPE_BADGE[type] : FALLBACK_BADGE;
 }
+
+// ---- Grid (Historia 6) ----
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/**
+ * delay_seconds en lenguaje natural: 3600 → "1 hour", 90 → "1 min 30 s", 86400 → "1 day",
+ * 5400 → "1 hour 30 min". 0, null o negativo → "Immediate" (la acción no espera).
+ */
+export function formatDelaySeconds(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds <= 0) return 'Immediate';
+  let rest = Math.round(seconds);
+  const days = Math.floor(rest / 86_400);
+  rest %= 86_400;
+  const hours = Math.floor(rest / 3_600);
+  rest %= 3_600;
+  const minutes = Math.floor(rest / 60);
+  const secs = rest % 60;
+  const parts: string[] = [];
+  if (days) parts.push(plural(days, 'day', 'days'));
+  if (hours) parts.push(plural(hours, 'hour', 'hours'));
+  if (minutes) parts.push(`${minutes} min`);
+  if (secs) parts.push(`${secs} s`);
+  return parts.length > 0 ? parts.join(' ') : 'Immediate';
+}
+
+/** Segundos tal cual, con separador de miles ("3,600 s"); null → "not set". */
+export function formatRawSeconds(seconds: number | null | undefined): string {
+  return seconds === null || seconds === undefined ? 'not set' : `${seconds.toLocaleString('en-US')} s`;
+}
+
+/**
+ * Orden del grid: sequence ascendente; a igual paso, automation_id ascendente y después id.
+ * Es determinista (el back-end solo ordena por sequence, sin desempate).
+ */
+export function compareAutomationActions(
+  a: { sequence: number; automation_id: number; id: number },
+  b: { sequence: number; automation_id: number; id: number },
+): number {
+  return a.sequence - b.sequence || a.automation_id - b.automation_id || a.id - b.id;
+}
+
+export function sortAutomationActions<T extends { sequence: number; automation_id: number; id: number }>(
+  rows: readonly T[],
+): T[] {
+  return [...rows].sort(compareAutomationActions);
+}
+
+/** Fecha corta legible ("Nov 21, 2026, 09:30 AM"); la cadena original si no se puede leer. */
+export function formatActionDate(value: string | null | undefined): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function parsePayload(payload: string): unknown {
+  try {
+    return JSON.parse(payload);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Payload legible para el detalle: JSON indentado o el texto tal cual si no es JSON. */
+export function formatPayload(payload: string | null | undefined): string | null {
+  if (!payload || !payload.trim()) return null;
+  const parsed = parsePayload(payload);
+  return parsed === undefined ? payload : JSON.stringify(parsed, null, 2);
+}
+
+/** Resumen corto del payload para la fila ("template_id: 1 · subject: Welcome!"). */
+export function summarizePayload(payload: string | null | undefined, maxLength = 48): string {
+  if (!payload || !payload.trim()) return '';
+  const parsed = parsePayload(payload);
+  const text =
+    parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? Object.entries(parsed as Record<string, unknown>)
+          .map(([key, value]) => `${key}: ${value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value)}`)
+          .join(' · ')
+      : parsed === undefined
+        ? payload
+        : JSON.stringify(parsed);
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
+}
+
+/** A qué apunta target_id según el tipo de acción (cupón o segmento); null si es genérico. */
+export function targetKind(type: string): string | null {
+  if (type === 'assign_coupon' || type === 'remove_coupon') return 'Coupon';
+  if (type === 'add_to_segment' || type === 'remove_from_segment') return 'Segment';
+  return null;
+}

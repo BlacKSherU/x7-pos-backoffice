@@ -126,6 +126,19 @@ describe('MarketingAutomationActionFormDrawer (Historia 8 — + ADD AUTOMATION A
     expect(await within(dialog).findByText('Marketing automation not found or you do not have access to it')).toBeInTheDocument();
   });
 
+  it('previews the delay in human-readable form (Historia 6)', async () => {
+    vi.stubGlobal('fetch', fakeBackend({ '/marketing-automations': apiPage(API_AUTOMATIONS) }));
+    renderDrawer();
+
+    const preview = screen.getByTestId('automation-action-delay-preview');
+    expect(preview).toHaveTextContent('Empty or 0 runs it immediately.');
+    await userEvent.type(screen.getByLabelText('Delay seconds'), '3600');
+    expect(preview).toHaveTextContent('Waits 1 hour before this step runs.');
+    await userEvent.clear(screen.getByLabelText('Delay seconds'));
+    await userEvent.type(screen.getByLabelText('Delay seconds'), '90');
+    expect(preview).toHaveTextContent('Waits 1 min 30 s before this step runs.');
+  });
+
   it('explains when the automations cannot be loaded', async () => {
     vi.stubGlobal(
       'fetch',

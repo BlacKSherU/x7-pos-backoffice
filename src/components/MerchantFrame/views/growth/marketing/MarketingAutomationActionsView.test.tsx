@@ -126,7 +126,8 @@ describe('MarketingAutomationActionsView — header (Historia 8)', () => {
     );
     render(<MarketingAutomationActionsView />);
 
-    expect(await screen.findByText('Feature not included in the subscription')).toBeInTheDocument();
+    const header = screen.getByTestId('marketing-automation-actions-header');
+    expect(await within(header).findByText('Feature not included in the subscription')).toBeInTheDocument();
     expect(within(screen.getByTestId('automation-actions-kpi-total')).getByText('—')).toBeInTheDocument();
 
     fail = false;
@@ -135,5 +136,95 @@ describe('MarketingAutomationActionsView — header (Historia 8)', () => {
     await waitFor(() =>
       expect(within(screen.getByTestId('automation-actions-kpi-total')).getByText('7')).toBeInTheDocument(),
     );
+  });
+});
+
+describe('MarketingAutomationActionsView — grid (Historia 6)', () => {
+  const gridRowIds = () =>
+    screen
+      .getAllByTestId(/^automation-action-row-\d+$/)
+      .map((row) => Number(row.getAttribute('data-testid')?.replace('automation-action-row-', '')));
+
+  it('lists the actions of every page in ascending sequence order below the header', async () => {
+    vi.stubGlobal('fetch', fakeBackend({ '/marketing-automation-actions': pagedActions(() => [...API_ACTIONS].reverse()) }));
+    render(<MarketingAutomationActionsView />);
+
+    await screen.findByTestId('automation-action-row-13');
+    expect(gridRowIds()).toEqual([11, 21, 31, 12, 22, 32, 13]);
+    expect(screen.getByTestId('automation-action-12-delay')).toHaveTextContent('1 hour');
+    expect(screen.getByTestId('automation-action-12-status')).toHaveTextContent('Active');
+    // Header arriba, grid debajo.
+    const header = screen.getByTestId('marketing-automation-actions-header');
+    const grid = screen.getByTestId('marketing-automation-actions-grid');
+    expect(header.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('deletes an action (DELETE, logical) and keeps it visible with the Deleted badge', async () => {
+    const rows = [...API_ACTIONS];
+    const fetchMock = fakeBackend({
+      '/marketing-automation-actions': pagedActions(() => rows.filter((row) => row.status === 'active'), 100),
+      'DELETE /marketing-automation-actions/22': () => {
+        const index = rows.findIndex((row) => row.id === '22');
+        rows[index] = { ...rows[index], status: 'deleted' };
+        return jsonResponse({ statusCode: 200, message: 'Marketing automation action deleted successfully', data: rows[index] });
+      },
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MarketingAutomationActionsView />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete action #22' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete action #22' });
+    expect(dialog).toHaveTextContent('Step 2 (Send push) of Win-back will stop running');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete action' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(calledRoutes(fetchMock)).toContain('DELETE /marketing-automation-actions/22');
+    expect(await screen.findByText('Action #22 deleted.')).toBeInTheDocument();
+    const status = screen.getByTestId('automation-action-22-status');
+    expect(status).toHaveTextContent('Deleted');
+    expect(screen.queryByRole('button', { name: 'Delete action #22' })).not.toBeInTheDocument();
+    // El header solo cuenta las activas (el listado ya no la devuelve).
+    await waitFor(() =>
+      expect(within(screen.getByTestId('automation-actions-kpi-total')).getByText('6')).toBeInTheDocument(),
+    );
+    expect(screen.getByTestId('automation-action-22-status')).toHaveTextContent('Deleted');
+  });
+
+  it('shows the backend error when the delete fails and keeps the action active', async () => {
+    vi.stubGlobal(
+      'fetch',
+      fakeBackend({
+        '/marketing-automation-actions': apiPage(API_ACTIONS),
+        'DELETE /marketing-automation-actions/11': () =>
+          jsonResponse({ message: 'Marketing automation action not found' }, 404),
+      }),
+    );
+    render(<MarketingAutomationActionsView />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete action #11' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete action' }));
+
+    expect(await screen.findByText('Marketing automation action not found')).toBeInTheDocument();
+    expect(screen.getByTestId('automation-action-11-status')).toHaveTextContent('Active');
+  });
+
+  it('shows the empty state and the error state with Retry', async () => {
+    let fail = true;
+    vi.stubGlobal(
+      'fetch',
+      fakeBackend({
+        '/marketing-automation-actions': () =>
+          fail ? jsonResponse({ message: 'Internal server error' }, 500) : jsonResponse(apiPage([])),
+      }),
+    );
+    render(<MarketingAutomationActionsView />);
+
+    const grid = screen.getByTestId('marketing-automation-actions-grid');
+    expect(await within(grid).findByRole('alert')).toHaveTextContent('Internal server error');
+
+    fail = false;
+    await userEvent.click(within(grid).getByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByTestId('automation-actions-empty-state')).toHaveTextContent('No automation actions yet');
   });
 });

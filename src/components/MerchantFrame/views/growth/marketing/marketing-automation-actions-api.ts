@@ -177,6 +177,20 @@ export async function createMarketingAutomationAction(
   return normalizeMarketingAutomationAction(json?.data);
 }
 
+/**
+ * DELETE /marketing-automation-actions/:id — baja lógica: el back-end pone status = deleted y
+ * devuelve la acción (null si la respuesta llegara sin cuerpo). Desde entonces el listado ya
+ * no la incluye.
+ */
+export async function deleteMarketingAutomationAction(id: number): Promise<MarketingAutomationAction | null> {
+  const json = await apiRequest<{ data?: unknown }>(
+    `${BASE}/${id}`,
+    { method: 'DELETE' },
+    'Failed to delete the automation action.',
+  );
+  return isRecord(json?.data) ? normalizeMarketingAutomationAction(json.data) : null;
+}
+
 function normalizeAutomationOption(input: unknown): MarketingAutomationOption {
   const raw = isRecord(input) ? input : {};
   const trigger = raw.trigger;

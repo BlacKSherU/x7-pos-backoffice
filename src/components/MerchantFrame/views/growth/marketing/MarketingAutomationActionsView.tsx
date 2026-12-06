@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Toast, type ToastState } from '@/shared/components/Toast';
+import { AppModal, ModalFormFooter } from '@/shared/components/AppModal';
 import {
   createMarketingAutomationAction,
+  deleteMarketingAutomationAction,
   listAllMarketingAutomationActions,
 } from './marketing-automation-actions-api';
 import type {
@@ -10,6 +12,7 @@ import type {
 } from './marketing-automation-actions-types';
 import { actionTypeLabel } from './marketing-automation-actions-format';
 import { MarketingAutomationActionsHeader } from './MarketingAutomationActionsHeader';
+import { MarketingAutomationActionsGrid } from './MarketingAutomationActionsGrid';
 import { MarketingAutomationActionFormDrawer } from './MarketingAutomationActionFormDrawer';
 
 export interface MarketingAutomationActionsViewProps {
@@ -20,8 +23,12 @@ export interface MarketingAutomationActionsViewProps {
 /**
  * Workspace de Marketing Automation Actions (/app/marketing-system/marketing-automation-action).
  * Carga una vez todas las acciones activas del merchant (todas las páginas de
- * GET /marketing-automation-actions) y con ese conjunto alimenta el header (Historia 8).
- * + ADD AUTOMATION ACTION abre el panel de alta; tras el POST se recargan los datos.
+ * GET /marketing-automation-actions) y con ese conjunto alimenta el header (Historia 8) y el
+ * grid (Historia 6). + ADD AUTOMATION ACTION abre el panel de alta; tras el POST se recargan.
+ *
+ * El listado del back-end excluye siempre las acciones borradas (no admite filtro de estado),
+ * así que una acción dada de baja aquí (DELETE, baja lógica) se conserva en el grid durante la
+ * sesión con su badge "Deleted"; el header solo cuenta las activas.
  * La barra inferior MarketingNavHub, con AUTOMATION ACTIONS activa, la monta MerchantFrame:
  * el padding inferior evita que tape las últimas filas.
  */
@@ -31,6 +38,11 @@ export const MarketingAutomationActionsView: React.FC<MarketingAutomationActions
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const requestSeq = useRef(0);
+
+  // Acciones borradas en esta sesión (el listado ya no las devuelve).
+  const [deletedActions, setDeletedActions] = useState<MarketingAutomationAction[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<MarketingAutomationAction | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -60,6 +72,12 @@ export const MarketingAutomationActionsView: React.FC<MarketingAutomationActions
 
   const reload = () => setReloadKey((key) => key + 1);
 
+  const gridActions = useMemo(() => {
+    if (deletedActions.length === 0) return actions;
+    const deletedIds = new Set(deletedActions.map((action) => action.id));
+    return [...actions.filter((action) => !deletedIds.has(action.id)), ...deletedActions];
+  }, [actions, deletedActions]);
+
   const handleCreate = async (payload: CreateMarketingAutomationActionPayload) => {
     const created = await createMarketingAutomationAction(payload);
     showToast(
@@ -69,6 +87,24 @@ export const MarketingAutomationActionsView: React.FC<MarketingAutomationActions
     );
     setFormOpen(false);
     reload();
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const deleted = await deleteMarketingAutomationAction(deleteTarget.id);
+      const row: MarketingAutomationAction = { ...(deleted ?? deleteTarget), status: 'deleted' };
+      setDeletedActions((prev) => [...prev.filter((action) => action.id !== row.id), row]);
+      setActions((prev) => prev.filter((action) => action.id !== row.id));
+      showToast(`Action #${row.id} deleted.`);
+      setDeleteTarget(null);
+      reload();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'The automation action could not be deleted.', 'error');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -84,12 +120,47 @@ export const MarketingAutomationActionsView: React.FC<MarketingAutomationActions
         onRefresh={reload}
       />
 
+      <MarketingAutomationActionsGrid
+        actions={gridActions}
+        loading={loading}
+        error={error}
+        onRetry={reload}
+        onAddAction={() => setFormOpen(true)}
+        onDelete={setDeleteTarget}
+      />
+
       {formOpen && (
         <MarketingAutomationActionFormDrawer
           actions={actions}
           onSubmit={handleCreate}
           onClose={() => setFormOpen(false)}
         />
+      )}
+
+      {deleteTarget && (
+        <AppModal
+          title={`Delete action #${deleteTarget.id}`}
+          subtitle="DELETE AUTOMATION ACTION"
+          size="md"
+          onClose={() => setDeleteTarget(null)}
+          closeDisabled={deleting}
+        >
+          <div className="p-6 space-y-5 font-poppins">
+            <p className="text-sm text-[#1d1c17] leading-relaxed">
+              Step {deleteTarget.sequence} ({actionTypeLabel(deleteTarget.action_type)}) of{' '}
+              {deleteTarget.automation_name ?? `automation ${deleteTarget.automation_id}`} will stop running. This is a
+              logical deletion: the record is kept with status deleted and leaves the active list.
+            </p>
+            <ModalFormFooter
+              onCancel={() => setDeleteTarget(null)}
+              submitLabel={deleting ? 'Deleting…' : 'Delete action'}
+              submitType="button"
+              onSubmit={confirmDelete}
+              isSubmitting={deleting}
+              destructive
+            />
+          </div>
+        </AppModal>
       )}
 
       <Toast toast={toast} onClose={() => setToast(null)} />
