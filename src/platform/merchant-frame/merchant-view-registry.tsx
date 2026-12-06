@@ -123,6 +123,7 @@ import { PayrollEntriesView } from '@/components/MerchantFrame/views/finance-hr/
 import { PayrollAdjustmentsView } from '@/components/MerchantFrame/views/finance-hr/payrolls/PayrollAdjustmentsView';
 import { MarketingCampaignsView } from '@/components/MerchantFrame/views/growth/marketing/MarketingCampaignsView';
 import { MarketingAutomationActionsView } from '@/components/MerchantFrame/views/growth/marketing/MarketingAutomationActionsView';
+import { MarketingAutomationsView } from '@/components/MerchantFrame/views/growth/marketing/MarketingAutomationsView';
 import { TimeEntriesView as HrTimeEntriesView } from '@/modules/finance-hr/hr/views/TimeEntriesView';
 import { ContractsView } from '@/modules/finance-hr/hr/views/ContractsView';
 import { ReservationsView } from '@/modules/restaurant-operations/reservations/views/ReservationsView';
@@ -515,6 +516,7 @@ view('receipt-taxes', () => <ReceiptTaxesView />);
 view('billing-partner-sync', (ctx) => <BillingPartnerSyncView onNavigate={ctx.onNavigate} />);
 
 // ---- Growth: Marketing System (la barra inferior MarketingNavHub la monta MerchantFrame) ----
+view('marketing-automation', (ctx) => <MarketingAutomationsView onNavigate={ctx.navigateToFeature} />);
 view('marketing-campaign', (ctx) => <MarketingCampaignsView onNavigate={ctx.navigateToFeature} />);
 view('marketing-automation-action', (ctx) => (
   <MarketingAutomationActionsView onNavigate={ctx.navigateToFeature} />

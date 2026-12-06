@@ -5,6 +5,7 @@ import { MarketingNavHub } from './MarketingNavHub';
 import { MARKETING_FEATURE_LINKS, MARKETING_HUB_ID } from './marketing-navigation';
 import { MarketingCampaignsView } from './MarketingCampaignsView';
 import { MarketingAutomationActionsView } from './MarketingAutomationActionsView';
+import { MarketingAutomationsView } from './MarketingAutomationsView';
 import { navHubForFeature } from '@/platform/navigation/module-nav-hubs';
 import { getNavFromPath } from '@/platform/merchant-frame/merchant-routes';
 import {
@@ -121,5 +122,61 @@ describe('MarketingNavHub — Automation Actions (Historia 5)', () => {
       category: 'growth',
       tab: 'marketing-automation-action',
     });
+  });
+});
+
+describe('MarketingNavHub — Marketing Automations (Historia 7)', () => {
+  // Las 9 pantallas del Marketing System, en el orden de la épica.
+  const EXPECTED = [
+    ['Automations', 'marketing-automation'],
+    ['Automation Actions', 'marketing-automation-action'],
+    ['Campaigns', 'marketing-campaign'],
+    ['Campaign Audience', 'marketing-campaign-audience'],
+    ['Coupons', 'marketing-coupon'],
+    ['Coupon Redemptions', 'marketing-coupon-redemption'],
+    ['Message Logs', 'marketing-message-log'],
+    ['Segments', 'marketing-segment'],
+    ['Segment Rules', 'marketing-segment-rule'],
+  ] as const;
+
+  it('renders direct anchor links to all 9 marketing features', () => {
+    const { nav } = renderHub('marketing-automation');
+    const links = within(nav).getAllByRole('link');
+
+    expect(links.map((anchor) => anchor.textContent?.replace(/^[a-z_]+/, '').trim())).toEqual(
+      EXPECTED.map(([label]) => label),
+    );
+    links.forEach((anchor, index) => {
+      expect(anchor).toHaveAttribute('href', `/app/marketing-system/${EXPECTED[index][1]}`);
+    });
+  });
+
+  it('every anchor link opens its screen (deep link) and navigates within the SPA', () => {
+    const { nav, onNavigate } = renderHub('marketing-automation');
+    for (const [label, featureId] of EXPECTED) {
+      expect(getNavFromPath(`/app/marketing-system/${featureId}`)).toEqual({
+        category: 'growth',
+        tab: featureId,
+      });
+      fireEvent.click(within(nav).getByRole('link', { name: label }));
+      expect(onNavigate).toHaveBeenLastCalledWith(featureId);
+    }
+  });
+
+  it('visually distinguishes Marketing Automation as the active screen', () => {
+    const { nav } = renderHub('marketing-automation');
+    expect(nav).toHaveAttribute('data-active-feature', 'marketing-automation');
+    expectOnlyActive(nav, 'Automations');
+  });
+
+  it('the hub lists the 9 features in the same order and Automations is live with its own view', () => {
+    const hub = navHubForFeature('marketing-automation');
+    expect(hub?.appId).toBe('marketing-system');
+    expect(hub?.items.map((item) => item.featureId)).toEqual(EXPECTED.map(([, featureId]) => featureId));
+    expect(hub?.items.find((item) => item.featureId === 'marketing-automation')?.live).toBe(true);
+    expect(MARKETING_FEATURE_LINKS).toHaveLength(9);
+
+    const node = renderMerchantView('marketing-automation', viewContext());
+    expect(isValidElement(node) && node.type).toBe(MarketingAutomationsView);
   });
 });
