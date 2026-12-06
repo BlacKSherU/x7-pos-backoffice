@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fakeBackend, jsonResponse } from '@/test/fetch';
+import { calledRoutes, fakeBackend, jsonResponse } from '@/test/fetch';
 import {
+  deleteAudienceRows,
+  deleteMarketingCampaignAudience,
   listAllMarketingCampaignAudience,
   listMarketingCampaignAudience,
   normalizeMarketingCampaignAudience,
+  retryAudienceDispatches,
+  updateMarketingCampaignAudience,
 } from './marketing-campaign-audience-api';
-import { audiencePage, rawAudience } from './marketing-campaign-audience-fixtures';
+import { audiencePage, audienceRow, rawAudience } from './marketing-campaign-audience-fixtures';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -125,5 +129,69 @@ describe('Historia 13 — MarketingCampaignAudience API contract', () => {
       }),
     );
     await expect(listAllMarketingCampaignAudience()).rejects.toThrow('Database unavailable');
+  });
+});
+
+describe('Historia 15 — audience mutations on the existing endpoints', () => {
+  it('updates an entry with PUT /marketing-campaign-audience/:id', async () => {
+    const fetchMock = fakeBackend({
+      'PUT /marketing-campaign-audience/9': (init: RequestInit | undefined) => {
+        expect(JSON.parse(String(init?.body))).toEqual({ status: 'pending', errorMessage: null });
+        return jsonResponse({ statusCode: 200, data: rawAudience({ id: 9, status: 'pending' }) });
+      },
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const row = await updateMarketingCampaignAudience(9, { status: 'pending', errorMessage: null });
+    expect(row).toMatchObject({ id: 9, status: 'pending', error_message: null });
+  });
+
+  it('soft-deletes an entry with DELETE /marketing-campaign-audience/:id', async () => {
+    vi.stubGlobal(
+      'fetch',
+      fakeBackend({
+        'DELETE /marketing-campaign-audience/9': { statusCode: 200, data: rawAudience({ id: 9, status: 'deleted' }) },
+      }),
+    );
+    expect((await deleteMarketingCampaignAudience(9)).status).toBe('deleted');
+  });
+
+  it('re-queues failed dispatches (status pending + error cleared) and reports partial failures', async () => {
+    const bodies: unknown[] = [];
+    const fetchMock = fakeBackend({
+      'PUT /marketing-campaign-audience/1': (init: RequestInit | undefined) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return jsonResponse({ data: rawAudience({ id: 1, status: 'pending' }) });
+      },
+      'PUT /marketing-campaign-audience/2': () =>
+        jsonResponse({ message: 'Marketing campaign audience entry not found' }, 404),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await retryAudienceDispatches([
+      audienceRow({ id: 1, status: 'failed' }),
+      audienceRow({ id: 2, status: 'failed' }),
+    ]);
+
+    expect(bodies).toEqual([{ status: 'pending', errorMessage: null }]);
+    expect(result).toEqual({
+      succeeded: [1],
+      failed: [{ id: 2, message: 'Marketing campaign audience entry not found' }],
+    });
+  });
+
+  it('deletes each row of a bulk clear', async () => {
+    const fetchMock = fakeBackend({
+      'DELETE /marketing-campaign-audience/3': { data: rawAudience({ id: 3, status: 'deleted' }) },
+      'DELETE /marketing-campaign-audience/4': { data: rawAudience({ id: 4, status: 'deleted' }) },
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await deleteAudienceRows([audienceRow({ id: 3 }), audienceRow({ id: 4 })]);
+    expect(result).toEqual({ succeeded: [3, 4], failed: [] });
+    expect(calledRoutes(fetchMock)).toEqual([
+      'DELETE /marketing-campaign-audience/3',
+      'DELETE /marketing-campaign-audience/4',
+    ]);
   });
 });

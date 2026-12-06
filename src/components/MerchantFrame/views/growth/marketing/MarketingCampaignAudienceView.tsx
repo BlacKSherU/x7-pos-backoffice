@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Toast, type ToastState } from '@/shared/components/Toast';
 import { customerDetailsPath } from '@/modules/core/business-partners/lib/customer-details-link';
 import { listAllMarketingCampaignAudience } from './marketing-campaign-audience-api';
 import type { MarketingCampaignAudience } from './marketing-campaign-audience-types';
@@ -10,6 +11,7 @@ import {
 } from './marketing-campaign-audience-metrics';
 import { MarketingCampaignAudienceHeader } from './MarketingCampaignAudienceHeader';
 import { MarketingCampaignAudienceGrid } from './MarketingCampaignAudienceGrid';
+import { MarketingCampaignAudienceQuickLaunch } from './MarketingCampaignAudienceQuickLaunch';
 import { MARKETING_HUB_ID } from './marketing-navigation';
 
 export interface MarketingCampaignAudienceViewProps {
@@ -24,11 +26,23 @@ const PAGE_SIZE = 10;
  * Carga TODA la audiencia del merchant (todas las páginas de GET /marketing-campaign-audience)
  * para que el header mida la audiencia completa; la búsqueda y los chips de estado del header
  * filtran el grid en cliente (paginado de 10 en 10). El Customer ID del grid abre la ficha del
- * cliente en Customers (/customers?customerId=<id>). La barra inferior MarketingNavHub, con
- * CAMPAIGN AUDIENCE activa, la monta MerchantFrame.
+ * cliente en Customers (/customers?customerId=<id>). Debajo, el Quick Launch (RETRY FAILED
+ * DISPATCHES, EXPORT AUDIENCE LOGS CSV, CLEAR BOUNCED) actúa sobre las filas filtradas y recarga
+ * header y grid. La barra inferior MarketingNavHub, con CAMPAIGN AUDIENCE activa, la monta
+ * MerchantFrame: el Quick Launch queda fijo justo encima.
  */
 export const MarketingCampaignAudienceView: React.FC<MarketingCampaignAudienceViewProps> = ({ onNavigate }) => {
   const navigate = useNavigate();
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const toastTimer = useRef<number | undefined>(undefined);
+
+  const showToast = useCallback((message: string, type: ToastState['type'] = 'success') => {
+    setToast({ message, type });
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 4500);
+  }, []);
+
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
   // Datos (toda la audiencia)
   const [rows, setRows] = useState<MarketingCampaignAudience[]>([]);
@@ -119,6 +133,17 @@ export const MarketingCampaignAudienceView: React.FC<MarketingCampaignAudienceVi
         onClearFilters={clearFilters}
         onOpenCustomer={(customerId) => navigate(customerDetailsPath(customerId))}
       />
+
+      <MarketingCampaignAudienceQuickLaunch
+        rows={filteredRows}
+        totalRows={rows.length}
+        filtered={hasFilters}
+        disabled={loading || Boolean(error)}
+        onCompleted={reload}
+        onNotify={showToast}
+      />
+
+      <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 };

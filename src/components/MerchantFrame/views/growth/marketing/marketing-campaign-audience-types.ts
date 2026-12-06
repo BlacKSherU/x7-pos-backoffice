@@ -68,6 +68,24 @@ export interface MarketingCampaignAudienceListQuery {
   sortOrder?: 'ASC' | 'DESC';
 }
 
+/**
+ * Cuerpo de PUT /marketing-campaign-audience/:id (UpdateMarketingCampaignAudienceDto). El back-end
+ * valida con whitelist + forbidNonWhitelisted: solo acepta estos campos (los timestamps de cada
+ * fase no se pueden escribir desde la API). `errorMessage: null` (o '') borra el mensaje.
+ */
+export interface UpdateMarketingCampaignAudiencePayload {
+  marketingCampaignId?: number;
+  customerId?: number;
+  status?: Exclude<MarketingCampaignAudienceStatus, 'deleted'>;
+  errorMessage?: string | null;
+}
+
+/** Resultado de una acción masiva: ids actualizados y fallos con su mensaje. */
+export interface BulkAudienceResult {
+  succeeded: number[];
+  failed: Array<{ id: number; message: string }>;
+}
+
 export interface PaginatedMarketingCampaignAudience {
   data: MarketingCampaignAudience[];
   page: number;

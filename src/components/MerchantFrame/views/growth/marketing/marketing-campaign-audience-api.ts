@@ -1,10 +1,12 @@
 import { apiRequest } from '@/shared/api/http';
 import {
   MARKETING_CAMPAIGN_AUDIENCE_STATUSES,
+  type BulkAudienceResult,
   type MarketingCampaignAudience,
   type MarketingCampaignAudienceListQuery,
   type MarketingCampaignAudienceStatus,
   type PaginatedMarketingCampaignAudience,
+  type UpdateMarketingCampaignAudiencePayload,
 } from './marketing-campaign-audience-types';
 
 /** Controller `marketing-campaign-audience` (prefijo global /api lo pone apiRequest). */
@@ -182,4 +184,64 @@ export async function listAllMarketingCampaignAudience(
     seen.add(row.id);
     return true;
   });
+}
+
+type Envelope = { data?: unknown };
+
+/** PUT /marketing-campaign-audience/:id — actualización parcial (status, errorMessage…). */
+export async function updateMarketingCampaignAudience(
+  id: number,
+  payload: UpdateMarketingCampaignAudiencePayload,
+): Promise<MarketingCampaignAudience> {
+  const json = await apiRequest<Envelope>(
+    `${MARKETING_CAMPAIGN_AUDIENCE_PATH}/${id}`,
+    { method: 'PUT', body: JSON.stringify(payload) },
+    'Failed to update the audience entry.',
+  );
+  return normalizeMarketingCampaignAudience(json?.data ?? json);
+}
+
+/**
+ * DELETE /marketing-campaign-audience/:id — baja lógica: el back-end pone status `deleted` y la
+ * fila deja de aparecer en el listado (y en las métricas). Devuelve la fila ya dada de baja.
+ */
+export async function deleteMarketingCampaignAudience(id: number): Promise<MarketingCampaignAudience> {
+  const json = await apiRequest<Envelope>(
+    `${MARKETING_CAMPAIGN_AUDIENCE_PATH}/${id}`,
+    { method: 'DELETE' },
+    'Failed to delete the audience entry.',
+  );
+  return normalizeMarketingCampaignAudience(json?.data ?? json);
+}
+
+async function settleBulk(
+  rows: readonly MarketingCampaignAudience[],
+  task: (row: MarketingCampaignAudience) => Promise<unknown>,
+): Promise<BulkAudienceResult> {
+  const results = await mapInBatches(rows, CONCURRENCY, task);
+  const outcome: BulkAudienceResult = { succeeded: [], failed: [] };
+  results.forEach((result, index) => {
+    const id = rows[index].id;
+    if (result.status === 'fulfilled') {
+      outcome.succeeded.push(id);
+    } else {
+      const reason: unknown = result.reason;
+      outcome.failed.push({ id, message: reason instanceof Error ? reason.message : String(reason) });
+    }
+  });
+  return outcome;
+}
+
+/**
+ * RETRY FAILED DISPATCHES (Historia 15). No hay endpoint de reintento: se construye sobre
+ * PUT /marketing-campaign-audience/:id devolviendo cada fila a la cola (status `pending`) y
+ * borrando su mensaje de error (`errorMessage: null`), para que el despachador la vuelva a enviar.
+ */
+export function retryAudienceDispatches(rows: readonly MarketingCampaignAudience[]): Promise<BulkAudienceResult> {
+  return settleBulk(rows, (row) => updateMarketingCampaignAudience(row.id, { status: 'pending', errorMessage: null }));
+}
+
+/** CLEAR BOUNCED (Historia 15): baja lógica de cada fila con DELETE /marketing-campaign-audience/:id. */
+export function deleteAudienceRows(rows: readonly MarketingCampaignAudience[]): Promise<BulkAudienceResult> {
+  return settleBulk(rows, (row) => deleteMarketingCampaignAudience(row.id));
 }

@@ -36,7 +36,7 @@ function pagedBackend(extra: Parameters<typeof fakeBackend>[0] = {}) {
 
 function LocationProbe() {
   const location = useLocation();
-  return <output data-testid="location">{`${location.pathname}${location.search}`}</output>;
+  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
 }
 
 function renderView(onNavigate = vi.fn()) {
@@ -201,5 +201,120 @@ describe('Historia 14 — Campaign Audience grid in the view', () => {
     expect(alert).toHaveTextContent('Database unavailable');
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(gridRows()).toHaveLength(10));
+  });
+});
+
+/**
+ * Back-end falso con estado: GET pagina las filas no borradas; PUT aplica status / errorMessage
+ * (como UpdateMarketingCampaignAudienceDto) y DELETE hace la baja lógica (status `deleted`).
+ */
+function statefulBackend(initial: Record<string, unknown>[]) {
+  const store = new Map(initial.map((row) => [Number(row.id), { ...row }]));
+  const routes: Parameters<typeof fakeBackend>[0] = {
+    '/marketing-campaign-audience': (_init: RequestInit | undefined, url: string) => {
+      const page = Number(new URL(url, 'http://localhost').searchParams.get('page'));
+      const live = [...store.values()].filter((row) => row.status !== 'deleted');
+      return jsonResponse(
+        audiencePage(live.slice((page - 1) * 100, page * 100), {
+          page,
+          total: live.length,
+          totalPages: Math.ceil(live.length / 100),
+        }),
+      );
+    },
+  };
+  for (const [id, row] of store) {
+    routes[`PUT /marketing-campaign-audience/${id}`] = (init: RequestInit | undefined) => {
+      const body = JSON.parse(String(init?.body)) as { status?: string; errorMessage?: string | null };
+      if (body.status !== undefined) row.status = body.status;
+      if (body.errorMessage !== undefined) row.errorMessage = body.errorMessage || null;
+      return jsonResponse({ statusCode: 200, data: row });
+    };
+    routes[`DELETE /marketing-campaign-audience/${id}`] = () => {
+      row.status = 'deleted';
+      return jsonResponse({ statusCode: 200, data: row });
+    };
+  }
+  return { fetchMock: fakeBackend(routes), store };
+}
+
+const smallAudience = () => [
+  rawAudience({ id: 1, customerId: 42, status: 'failed', errorMessage: 'Mailbox does not exist' }),
+  rawAudience({ id: 2, customerId: 43, status: 'failed', errorMessage: 'Invalid email address' }),
+  rawAudience({ id: 3, customerId: 44, status: 'delivered', sentAt: '2026-12-01T10:00:00.000Z' }),
+  rawAudience({ id: 4, customerId: 45, status: 'pending' }),
+];
+
+describe('Historia 15 — Campaign Audience quick launch in the view', () => {
+  it('renders the quick launch after the grid, pinned above the NavHub footer', async () => {
+    vi.stubGlobal('fetch', statefulBackend(smallAudience()).fetchMock);
+    renderView();
+    await waitFor(() => expect(gridRows()).toHaveLength(4));
+
+    const grid = screen.getByTestId('marketing-campaign-audience-grid');
+    const toolbar = screen.getByRole('toolbar', { name: 'Campaign Audience quick launch' });
+    expect(grid.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(toolbar.className).toContain('sticky bottom-[56px] z-30');
+  });
+
+  it('RETRY FAILED DISPATCHES moves the failed rows back to PENDING and refreshes header and grid', async () => {
+    const { fetchMock, store } = statefulBackend(smallAudience());
+    vi.stubGlobal('fetch', fetchMock);
+    renderView();
+    await waitFor(() => expect(screen.getByTestId('audience-state-failed-count')).toHaveTextContent('2'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'RETRY FAILED DISPATCHES' }));
+
+    await waitFor(() => expect(screen.getByTestId('audience-state-failed-count')).toHaveTextContent('0'));
+    expect(screen.getByTestId('audience-state-pending-count')).toHaveTextContent('3');
+    expect(screen.getByTestId('audience-1-status')).toHaveTextContent('PENDING');
+    expect(screen.queryByTestId('audience-1-error')).not.toBeInTheDocument();
+    expect(store.get(1)).toMatchObject({ status: 'pending', errorMessage: null });
+    expect(screen.getByRole('status')).toHaveTextContent('2 failed dispatches re-queued as PENDING.');
+  });
+
+  it('CLEAR BOUNCED removes the bounced rows after confirmation and refreshes header and grid', async () => {
+    const { fetchMock, store } = statefulBackend(smallAudience());
+    vi.stubGlobal('fetch', fetchMock);
+    renderView();
+    await waitFor(() => expect(gridRows()).toHaveLength(4));
+
+    await userEvent.click(screen.getByRole('button', { name: 'CLEAR BOUNCED' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'CONFIRM CLEAR' }));
+
+    await waitFor(() => expect(gridRows()).toHaveLength(2));
+    expect(screen.queryByTestId('audience-row-1')).not.toBeInTheDocument();
+    expect(screen.getByTestId('audience-kpi-total-value')).toHaveTextContent('2');
+    expect(screen.getByTestId('audience-state-failed-count')).toHaveTextContent('0');
+    expect(store.get(1)?.status).toBe('deleted');
+    expect(store.get(2)?.status).toBe('deleted');
+    expect(screen.getByRole('status')).toHaveTextContent('2 bounced rows cleared.');
+  });
+
+  it('acts only on the rows matching the header filters (export and retry)', async () => {
+    const createObjectURL = vi.fn(() => 'blob:audience');
+    Object.defineProperty(URL, 'createObjectURL', { value: createObjectURL, configurable: true, writable: true });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true, writable: true });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const { fetchMock, store } = statefulBackend(smallAudience());
+    vi.stubGlobal('fetch', fetchMock);
+    renderView();
+    await waitFor(() => expect(gridRows()).toHaveLength(4));
+
+    fireEvent.change(screen.getByRole('searchbox', { name: /search audience/i }), { target: { value: '42' } });
+    expect(screen.getByTestId('audience-quick-launch-scope')).toHaveTextContent(
+      'Acting on 1 of 4 rows (filtered) · 1 failed · 1 bounced',
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'EXPORT AUDIENCE LOGS CSV' }));
+    expect(click).toHaveBeenCalledTimes(1);
+    const csv = await (createObjectURL.mock.calls[0] as unknown as [Blob])[0].text();
+    expect(csv.trim().split('\r\n')).toHaveLength(2);
+    expect(csv).toContain(',42,');
+
+    await userEvent.click(screen.getByRole('button', { name: 'RETRY FAILED DISPATCHES' }));
+    await waitFor(() => expect(store.get(1)?.status).toBe('pending'));
+    expect(store.get(2)?.status).toBe('failed');
+    click.mockRestore();
   });
 });
