@@ -227,7 +227,7 @@ describe('MarketingAutomationsView — Historia 9: Quick Launch', () => {
     const toolbar = screen.getByRole('toolbar', { name: 'Marketing Automations quick launch' });
     expect(grid.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(toolbar.className).toContain('sticky');
-    expect(toolbar.className).toContain('bottom-[56px]');
+    expect(toolbar.className).toContain('bottom-10 md:bottom-6');
   });
 
   it('PAUSE ALL AUTOMATIONS pausa las activas y el grid se recarga con active = false', async () => {

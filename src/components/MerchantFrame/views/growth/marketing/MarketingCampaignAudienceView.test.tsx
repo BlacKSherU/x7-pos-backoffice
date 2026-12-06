@@ -254,7 +254,7 @@ describe('Historia 15 — Campaign Audience quick launch in the view', () => {
     const grid = screen.getByTestId('marketing-campaign-audience-grid');
     const toolbar = screen.getByRole('toolbar', { name: 'Campaign Audience quick launch' });
     expect(grid.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(toolbar.className).toContain('sticky bottom-[56px] z-30');
+    expect(toolbar.className).toContain('sticky bottom-10 md:bottom-6 z-30');
   });
 
   it('RETRY FAILED DISPATCHES moves the failed rows back to PENDING and refreshes header and grid', async () => {

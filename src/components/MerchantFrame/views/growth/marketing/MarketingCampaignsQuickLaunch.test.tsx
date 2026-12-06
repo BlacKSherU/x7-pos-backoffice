@@ -28,7 +28,7 @@ describe('MarketingCampaignsQuickLaunch (Historia 2)', () => {
   it('renders persistently at the bottom of the screen, just above the MarketingNavHub', () => {
     const { toolbar } = renderQuickLaunch();
     expect(toolbar).toHaveAttribute('data-testid', 'marketing-campaigns-quick-launch');
-    expect(toolbar).toHaveClass('sticky', 'bottom-[56px]', 'z-30', 'bg-[#2a2a2a]', 'rounded-xl', 'flex-wrap');
+    expect(toolbar).toHaveClass('sticky', 'bottom-10', 'md:bottom-6', 'z-30', 'bg-[#2a2a2a]', 'rounded-xl', 'flex-wrap');
   });
 
   it('uses the shared quick-launch button style of the marketing screens', () => {

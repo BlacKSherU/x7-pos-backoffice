@@ -37,7 +37,7 @@ describe('MarketingScreenChrome — piezas comunes de las pantallas del Marketin
     );
     const bar = screen.getByRole('toolbar', { name: 'Demo quick launch' });
     expect(bar).toHaveAttribute('data-testid', 'demo-quick-launch');
-    expect(bar).toHaveClass('sticky', 'bottom-[56px]');
+    expect(bar).toHaveClass('sticky', 'bottom-10', 'md:bottom-6');
     expect(screen.getByRole('heading', { name: 'Quick Launch' })).toBeInTheDocument();
     const scope = screen.getByTestId('demo-scope');
     expect(scope).toHaveTextContent('Acting on all 3 rows');

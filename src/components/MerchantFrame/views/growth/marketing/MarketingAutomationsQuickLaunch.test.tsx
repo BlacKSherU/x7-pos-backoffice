@@ -70,12 +70,12 @@ describe('MarketingAutomationsQuickLaunch — Historia 9: barra anclada sobre la
     expect(screen.getByRole('button', { name: 'EXPORT AUTOMATION CONFIG CSV' })).toBeInTheDocument();
   });
 
-  it('queda anclada justo encima de la barra inferior (sticky bottom-[56px], z-30)', () => {
+  it('queda anclada justo encima de la barra inferior (sticky bottom-10 md:bottom-6, z-30)', () => {
     vi.stubGlobal('fetch', backend());
     renderQuickLaunch();
     const toolbar = screen.getByTestId('marketing-automations-quick-launch');
     expect(toolbar.className).toContain('sticky');
-    expect(toolbar.className).toContain('bottom-[56px]');
+    expect(toolbar.className).toContain('bottom-10 md:bottom-6');
     expect(toolbar.className).toContain('z-30');
     for (const button of within(toolbar).getAllByRole('button')) {
       expect(button.className).toContain('quick-launch-btn');

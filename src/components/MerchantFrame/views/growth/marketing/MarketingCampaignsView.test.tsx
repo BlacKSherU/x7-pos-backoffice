@@ -292,7 +292,7 @@ describe('MarketingCampaignsView — quick launch (Historia 2)', () => {
     const grid = screen.getByTestId('marketing-campaigns-grid');
     const toolbar = quickLaunch();
     expect(grid.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(toolbar).toHaveClass('sticky', 'bottom-[56px]', 'z-30');
+    expect(toolbar).toHaveClass('sticky', 'bottom-10', 'md:bottom-6', 'z-30');
     for (const name of ['BROADCAST INSTANT CAMPAIGN', 'BULK RESCHEDULE', 'EXPORT CAMPAIGN ANALYTICS']) {
       expect(within(toolbar).getByRole('button', { name })).toBeEnabled();
     }

@@ -18,7 +18,7 @@ const BUTTON_CLASS = QUICK_LAUNCH_BUTTON_CLASS;
 
 /**
  * Quick Launch de Marketing Automations (Historia 9): barra anclada justo encima de la
- * MarketingNavHub (sticky bottom-[56px]) con las operaciones por lotes del workspace.
+ * MarketingNavHub (sticky, ver MarketingQuickLaunchBar) con las operaciones por lotes del workspace.
  * - PAUSE ALL AUTOMATIONS → modal de confirmación; pone active = false en todas las activas.
  * - RUN TRIGGER TEST → modal de prueba en seco del trigger elegido.
  * - EXPORT AUTOMATION CONFIG CSV → descarga directa del CSV con la configuración de todas.

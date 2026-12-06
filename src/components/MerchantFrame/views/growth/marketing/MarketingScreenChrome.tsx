@@ -49,8 +49,10 @@ export interface MarketingQuickLaunchBarProps {
 }
 
 /**
- * Barra Quick Launch: sticky justo encima de la MarketingNavHub (bottom-[56px]) mientras la vista
- * se desplaza. En pantallas anchas los botones van a la derecha del texto (el texto tiene una base
+ * Barra Quick Launch: sticky justo encima de la MarketingNavHub mientras la vista se desplaza. El
+ * desplazamiento sticky se mide desde el padding de <main> (p-4 / md:p-8) y la NavHub mide 48 px:
+ * bottom-10 / md:bottom-6 deja la barra 8 px por encima de ella en ambos casos, sin que el
+ * contenido asome entre las dos. En pantallas anchas los botones van a la derecha del texto (el texto tiene una base
  * de 16rem y se parte en líneas antes que empujar los botones abajo). En un teléfono la barra se
  * compacta para no tapar la vista: la descripción ocupa una sola línea (recortada) y los botones
  * van en una fila con desplazamiento horizontal en vez de apilarse.
@@ -66,7 +68,7 @@ export const MarketingQuickLaunchBar: React.FC<MarketingQuickLaunchBarProps> = (
     role="toolbar"
     aria-label={label}
     data-testid={testId}
-    className="sticky bottom-[56px] z-30 bg-[#2a2a2a] rounded-xl shadow-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 font-poppins"
+    className="sticky bottom-10 md:bottom-6 z-30 bg-[#2a2a2a] rounded-xl shadow-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 font-poppins"
   >
     <div className="min-w-0 flex-1 basis-64">
       <h3 className="!text-white font-bold text-sm tracking-wide uppercase">Quick Launch</h3>

@@ -54,12 +54,12 @@ afterEach(() => {
 });
 
 describe('Historia 15 — MarketingCampaignAudienceQuickLaunch', () => {
-  it('renders persistently above the NavHub footer (sticky toolbar 56px from the bottom)', () => {
+  it('renders persistently above the NavHub footer (sticky toolbar 8 px above the NavHub)', () => {
     renderQuickLaunch();
     const toolbar = screen.getByRole('toolbar', { name: 'Campaign Audience quick launch' });
     expect(toolbar).toHaveAttribute('data-testid', 'marketing-campaign-audience-quick-launch');
     expect(toolbar.className).toContain('sticky');
-    expect(toolbar.className).toContain('bottom-[56px]');
+    expect(toolbar.className).toContain('bottom-10 md:bottom-6');
     expect(toolbar.className).toContain('z-30');
     expect(within(toolbar).getByRole('heading', { level: 3, name: 'Quick Launch' })).toBeInTheDocument();
   });
