@@ -2,10 +2,16 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Toast, type ToastState } from '@/shared/components/Toast';
 import { MARKETING_HUB_ID } from './marketing-navigation';
 import {
+  BroadcastIncompleteError,
+  broadcastInstantCampaign,
+  bulkRescheduleCampaigns,
   createMarketingCampaign,
   getMarketingCampaignMetrics,
+  listAllMarketingCampaigns,
   listMarketingCampaigns,
+  listReschedulableCampaigns,
   updateMarketingCampaign,
+  type BulkRescheduleResult,
 } from './marketing-campaigns-api';
 import type {
   CreateMarketingCampaignPayload,
@@ -13,11 +19,15 @@ import type {
   MarketingCampaignMetrics,
   MarketingCampaignVisibleStatus,
 } from './marketing-campaigns-types';
-import { CAMPAIGN_STATUS_KPI_LABELS } from './marketing-campaigns-format';
+import { CAMPAIGN_STATUS_KPI_LABELS, channelLabel } from './marketing-campaigns-format';
+import { buildCampaignAnalyticsCsv, campaignAnalyticsFileName, downloadCsvFile } from './marketing-campaigns-analytics';
 import { MarketingCampaignsHeader } from './MarketingCampaignsHeader';
 import { MarketingCampaignCreateDrawer } from './MarketingCampaignCreateDrawer';
 import { MarketingCampaignsGrid } from './MarketingCampaignsGrid';
 import { MarketingCampaignDetailsDrawer } from './MarketingCampaignDetailsDrawer';
+import { MarketingCampaignsQuickLaunch } from './MarketingCampaignsQuickLaunch';
+import { MarketingCampaignBroadcastModal, type BroadcastPayload } from './MarketingCampaignBroadcastModal';
+import { MarketingCampaignBulkRescheduleModal } from './MarketingCampaignBulkRescheduleModal';
 
 export interface MarketingCampaignsViewProps {
   /** Navegación SPA de MerchantFrame (featureId de destino). */
@@ -36,6 +46,9 @@ const PAGE_SIZE = 10;
  * Historia 4: grid paginado de campañas (más recientes primero) con extracto de contenido y
  * tooltip, pills de estado y ficha con cambio de estado (PUT); tras cada cambio se actualizan
  * la pill y las métricas.
+ * Historia 2: Quick Launch fijo al pie, debajo del grid: BROADCAST INSTANT CAMPAIGN (POST + PUT
+ * a SENT), BULK RESCHEDULE (un PUT por campaña) y EXPORT CAMPAIGN ANALYTICS (CSV en el cliente
+ * con todas las campañas).
  */
 export const MarketingCampaignsView: React.FC<MarketingCampaignsViewProps> = ({ onNavigate }) => {
   const [reloadKey, setReloadKey] = useState(0);
@@ -58,6 +71,9 @@ export const MarketingCampaignsView: React.FC<MarketingCampaignsViewProps> = ({ 
   // Paneles
   const [creating, setCreating] = useState(false);
   const [detail, setDetail] = useState<MarketingCampaign | null>(null);
+  const [broadcasting, setBroadcasting] = useState(false);
+  const [rescheduling, setRescheduling] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const showToast = useCallback((message: string, type: ToastState['type'] = 'success') => {
@@ -126,6 +142,45 @@ export const MarketingCampaignsView: React.FC<MarketingCampaignsViewProps> = ({ 
     reload();
   };
 
+  // BROADCAST INSTANT CAMPAIGN: si el alta funcionó pero el PUT a SENT no, la campaña queda en
+  // DRAFT; se cierra el modal (reintentar duplicaría la campaña) y se avisa del estado real.
+  const handleBroadcast = async (payload: BroadcastPayload) => {
+    try {
+      const sent = await broadcastInstantCampaign(payload);
+      showToast(`Campaign "${sent.name}" broadcast via ${channelLabel(sent.channel)}.`);
+    } catch (err) {
+      if (!(err instanceof BroadcastIncompleteError)) throw err;
+      showToast(err.message, 'error');
+    }
+    setBroadcasting(false);
+    setPage(1);
+    reload();
+  };
+
+  const handleRescheduled = (result: BulkRescheduleResult) => {
+    if (result.updated.length > 0) reload();
+    if (result.failed.length === 0) {
+      setRescheduling(false);
+      showToast(`${result.updated.length} ${result.updated.length === 1 ? 'campaign' : 'campaigns'} rescheduled.`);
+    }
+  };
+
+  // EXPORT CAMPAIGN ANALYTICS: todas las páginas de campañas → CSV descargado en el navegador.
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const all = await listAllMarketingCampaigns({ sortBy: 'createdAt', sortOrder: 'DESC' });
+      const now = new Date();
+      const fileName = campaignAnalyticsFileName(now);
+      downloadCsvFile(buildCampaignAnalyticsCsv(all, now), fileName);
+      showToast(`Exported ${all.length} ${all.length === 1 ? 'campaign' : 'campaigns'} to ${fileName}.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'The campaign analytics could not be exported.', 'error');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div
       className="w-full min-w-0 flex flex-col gap-6 animate-fade-in text-left font-poppins"
@@ -154,7 +209,27 @@ export const MarketingCampaignsView: React.FC<MarketingCampaignsViewProps> = ({ 
         onCreateCampaign={() => setCreating(true)}
       />
 
+      <MarketingCampaignsQuickLaunch
+        onBroadcast={() => setBroadcasting(true)}
+        onBulkReschedule={() => setRescheduling(true)}
+        onExport={handleExport}
+        exporting={exporting}
+      />
+
       {creating && <MarketingCampaignCreateDrawer onSubmit={handleCreate} onClose={() => setCreating(false)} />}
+
+      {broadcasting && (
+        <MarketingCampaignBroadcastModal onBroadcast={handleBroadcast} onClose={() => setBroadcasting(false)} />
+      )}
+
+      {rescheduling && (
+        <MarketingCampaignBulkRescheduleModal
+          loadCampaigns={listReschedulableCampaigns}
+          onReschedule={bulkRescheduleCampaigns}
+          onRescheduled={handleRescheduled}
+          onClose={() => setRescheduling(false)}
+        />
+      )}
 
       {detail && (
         <MarketingCampaignDetailsDrawer

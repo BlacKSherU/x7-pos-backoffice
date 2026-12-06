@@ -60,7 +60,9 @@ describe('MarketingCampaignDetailsDrawer (Historia 4)', () => {
     expect(statusButton(statusGroup, 'Scheduled')).toHaveAttribute('title', 'Scheduling needs a send date.');
     expect(statusButton(statusGroup, 'Sent')).toBeEnabled();
     expect(statusButton(statusGroup, 'Cancelled')).toBeEnabled();
-    expect(within(dialog).getByText('SCHEDULED needs a send date in the future.')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('SCHEDULED needs a send date in the future: set one with BULK RESCHEDULE.'),
+    ).toBeInTheDocument();
   });
 
   it('treats SENT as final', () => {

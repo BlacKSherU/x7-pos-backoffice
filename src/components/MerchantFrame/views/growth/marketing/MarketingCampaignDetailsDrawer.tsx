@@ -35,7 +35,7 @@ function statusHint(campaign: MarketingCampaign): string {
   if (campaign.status === 'sent') return 'Sent campaigns are final: their status can no longer change.';
   if (campaign.status === 'cancelled') return 'Cancelled campaigns can only be reopened as DRAFT.';
   if (statusChangeBlockReason(campaign, 'scheduled')) {
-    return 'SCHEDULED needs a send date in the future.';
+    return 'SCHEDULED needs a send date in the future: set one with BULK RESCHEDULE.';
   }
   return 'Status changes are saved immediately.';
 }

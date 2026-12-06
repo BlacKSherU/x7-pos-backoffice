@@ -186,3 +186,95 @@ export async function updateMarketingCampaign(
   );
   return normalizeMarketingCampaign(json.data);
 }
+
+/**
+ * Todas las campañas que cumplen un filtro: recorre las páginas de 100 (máximo del back-end).
+ * La primera página da el total; las demás se piden en paralelo. Sin duplicados por id.
+ */
+export async function listAllMarketingCampaigns(
+  query: Omit<MarketingCampaignListQuery, 'page' | 'limit'> = {},
+): Promise<MarketingCampaign[]> {
+  const first = await listMarketingCampaigns({ ...query, page: 1, limit: MARKETING_CAMPAIGNS_MAX_LIMIT });
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, i) =>
+      listMarketingCampaigns({ ...query, page: i + 2, limit: MARKETING_CAMPAIGNS_MAX_LIMIT }),
+    ),
+  );
+  const seen = new Set<number>();
+  return [first, ...rest]
+    .flatMap((page) => page.data)
+    .filter((campaign) => !seen.has(campaign.id) && Boolean(seen.add(campaign.id)));
+}
+
+/** Campañas que BULK RESCHEDULE puede reprogramar: SCHEDULED (próximas primero) y DRAFT. */
+export async function listReschedulableCampaigns(): Promise<MarketingCampaign[]> {
+  const [scheduled, drafts] = await Promise.all([
+    listAllMarketingCampaigns({ status: 'scheduled', sortBy: 'scheduledAt', sortOrder: 'ASC' }),
+    listAllMarketingCampaigns({ status: 'draft', sortBy: 'createdAt', sortOrder: 'DESC' }),
+  ]);
+  return [...scheduled, ...drafts];
+}
+
+/** La campaña se creó, pero el PUT que la marca como enviada falló: queda en DRAFT. */
+export class BroadcastIncompleteError extends Error {
+  readonly campaign: MarketingCampaign;
+
+  constructor(campaign: MarketingCampaign, cause: unknown) {
+    const reason = cause instanceof Error ? cause.message : 'Unknown error.';
+    super(`Campaign "${campaign.name}" was saved as draft but could not be marked as sent: ${reason}`);
+    this.name = 'BroadcastIncompleteError';
+    this.campaign = campaign;
+  }
+}
+
+/**
+ * BROADCAST INSTANT CAMPAIGN. El back-end no tiene un endpoint de envío inmediato, así que se
+ * compone con los existentes: POST /marketing-campaigns con scheduledAt = ahora (el alta queda
+ * en DRAFT) y PUT /marketing-campaigns/:id { status: 'sent' }, que registra el envío.
+ */
+export async function broadcastInstantCampaign(
+  payload: Omit<CreateMarketingCampaignPayload, 'scheduledAt'>,
+  now: Date = new Date(),
+): Promise<MarketingCampaign> {
+  const created = await createMarketingCampaign({ ...payload, scheduledAt: now.toISOString() });
+  try {
+    return await updateMarketingCampaign(created.id, { status: 'sent' });
+  } catch (err) {
+    throw new BroadcastIncompleteError(created, err);
+  }
+}
+
+export interface BulkRescheduleResult {
+  updated: MarketingCampaign[];
+  failed: Array<{ campaign: MarketingCampaign; message: string }>;
+}
+
+/** Peticiones simultáneas como máximo durante BULK RESCHEDULE. */
+const BULK_CONCURRENCY = 5;
+
+/**
+ * BULK RESCHEDULE. Sin endpoint masivo en el back-end: un PUT /marketing-campaigns/:id
+ * { scheduledAt, status: 'scheduled' } por campaña (de 5 en 5). Devuelve las actualizadas y
+ * las que fallaron con su mensaje; un fallo no detiene al resto.
+ */
+export async function bulkRescheduleCampaigns(
+  campaigns: MarketingCampaign[],
+  scheduledAt: string,
+): Promise<BulkRescheduleResult> {
+  const result: BulkRescheduleResult = { updated: [], failed: [] };
+  for (let i = 0; i < campaigns.length; i += BULK_CONCURRENCY) {
+    const batch = campaigns.slice(i, i + BULK_CONCURRENCY);
+    const settled = await Promise.allSettled(
+      batch.map((campaign) => updateMarketingCampaign(campaign.id, { scheduledAt, status: 'scheduled' })),
+    );
+    settled.forEach((outcome, index) => {
+      if (outcome.status === 'fulfilled') result.updated.push(outcome.value);
+      else
+        result.failed.push({
+          campaign: batch[index],
+          message: outcome.reason instanceof Error ? outcome.reason.message : 'The campaign could not be rescheduled.',
+        });
+    });
+  }
+  return result;
+}

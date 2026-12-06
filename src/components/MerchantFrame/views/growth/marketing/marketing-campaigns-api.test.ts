@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calledRoutes } from '@/test/fetch';
 import {
+  BroadcastIncompleteError,
+  broadcastInstantCampaign,
+  bulkRescheduleCampaigns,
   createMarketingCampaign,
   getMarketingCampaignMetrics,
+  listAllMarketingCampaigns,
   listMarketingCampaigns,
+  listReschedulableCampaigns,
   normalizeMarketingCampaign,
   updateMarketingCampaign,
 } from './marketing-campaigns-api';
@@ -168,5 +173,96 @@ describe('marketing-campaigns-api — contrato del back-end (Historia 3)', () =>
     await expect(createMarketingCampaign({ name: 'x', channel: 'email', content: '   ' })).rejects.toThrow(
       'Content cannot be empty',
     );
+  });
+});
+
+describe('marketing-campaigns-api — acciones del Quick Launch (Historia 2)', () => {
+  it('loads every page of 100 (the backend maximum) without duplicates', async () => {
+    const { fetchMock } = createCampaignsBackend(Array.from({ length: 230 }, (_, i) => campaignFixture({ id: i + 1 })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const all = await listAllMarketingCampaigns({ sortBy: 'createdAt', sortOrder: 'DESC' });
+
+    expect(all).toHaveLength(230);
+    expect(new Set(all.map((campaign) => campaign.id)).size).toBe(230);
+    const urls = listRequestUrls(fetchMock);
+    expect(urls.map((url) => url.searchParams.get('page'))).toEqual(['1', '2', '3']);
+    for (const url of urls) {
+      expect(url.searchParams.get('limit')).toBe('100');
+      expect(url.searchParams.get('sortBy')).toBe('createdAt');
+    }
+  });
+
+  it('lists the reschedulable campaigns: SCHEDULED (next first) then DRAFT', async () => {
+    const { fetchMock } = createCampaignsBackend([
+      campaignFixture({ id: 1, status: 'draft' }),
+      campaignFixture({ id: 2, status: 'scheduled', scheduledAt: '2099-12-31T12:00:00.000Z' }),
+      campaignFixture({ id: 3, status: 'scheduled', scheduledAt: '2099-12-24T12:00:00.000Z' }),
+      campaignFixture({ id: 4, status: 'sent' }),
+      campaignFixture({ id: 5, status: 'cancelled' }),
+    ]);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const campaigns = await listReschedulableCampaigns();
+    expect(campaigns.map((campaign) => campaign.id)).toEqual([3, 2, 1]);
+  });
+
+  it('broadcasts an instant campaign: POST scheduled now, then PUT status sent', async () => {
+    const { fetchMock, store } = createCampaignsBackend();
+    vi.stubGlobal('fetch', fetchMock);
+    const now = new Date('2026-12-06T09:30:00.000Z');
+
+    const sent = await broadcastInstantCampaign({ name: 'Kitchen closes early', channel: 'sms', content: 'Last call' }, now);
+
+    expect(calledRoutes(fetchMock)).toEqual(['POST /marketing-campaigns', 'PUT /marketing-campaigns/1']);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      name: 'Kitchen closes early',
+      channel: 'sms',
+      content: 'Last call',
+      scheduledAt: '2026-12-06T09:30:00.000Z',
+    });
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ status: 'sent' });
+    expect(sent).toMatchObject({ id: 1, status: 'sent', scheduled_at: '2026-12-06T09:30:00.000Z' });
+    expect(store[0].status).toBe('sent');
+  });
+
+  it('reports a broadcast whose campaign stayed as draft', async () => {
+    const { fetchMock } = createCampaignsBackend([], {
+      routes: { 'PUT /marketing-campaigns/1': () => new Response(JSON.stringify({ message: 'Boom' }), { status: 500 }) },
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const error = await broadcastInstantCampaign({ name: 'Alert', channel: 'push', content: 'Now' }).catch((e) => e);
+    expect(error).toBeInstanceOf(BroadcastIncompleteError);
+    expect(error.campaign).toMatchObject({ id: 1, status: 'draft' });
+    expect(error.message).toBe('Campaign "Alert" was saved as draft but could not be marked as sent: Boom');
+  });
+
+  it('bulk reschedules with one PUT per campaign and collects the failures', async () => {
+    const { fetchMock, store } = createCampaignsBackend(
+      Array.from({ length: 7 }, (_, i) => campaignFixture({ id: i + 1, status: i % 2 ? 'scheduled' : 'draft' })),
+      {
+        routes: {
+          'PUT /marketing-campaigns/4': () =>
+            new Response(JSON.stringify({ message: 'Marketing campaign not found' }), { status: 404 }),
+        },
+      },
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const campaigns = (await listMarketingCampaigns({ limit: 100, sortBy: 'createdAt', sortOrder: 'ASC' })).data;
+    fetchMock.mockClear();
+
+    const result = await bulkRescheduleCampaigns(campaigns, '2099-01-15T10:00:00.000Z');
+
+    expect(calledRoutes(fetchMock)).toHaveLength(7);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init?.method).toBe('PUT');
+      expect(JSON.parse(String(init?.body))).toEqual({ scheduledAt: '2099-01-15T10:00:00.000Z', status: 'scheduled' });
+    }
+    expect(result.updated.map((campaign) => campaign.id).sort()).toEqual([1, 2, 3, 5, 6, 7]);
+    expect(result.updated.every((campaign) => campaign.status === 'scheduled')).toBe(true);
+    expect(result.failed).toEqual([{ campaign: expect.objectContaining({ id: 4 }), message: 'Marketing campaign not found' }]);
+    expect(store.filter((campaign) => campaign.scheduledAt === '2099-01-15T10:00:00.000Z')).toHaveLength(6);
+    expect(store.find((campaign) => campaign.id === 4)?.scheduledAt).toBeNull();
   });
 });
