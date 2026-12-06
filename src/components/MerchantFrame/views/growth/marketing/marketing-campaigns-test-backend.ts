@@ -139,9 +139,43 @@ export function createCampaignsBackend(initial: RawMarketingCampaign[] = [], opt
     return jsonResponse({ statusCode: 201, message: 'Marketing campaign created successfully', data: campaign }, 201);
   };
 
+  const update = (id: number, init: RequestInit | undefined) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+    const extra = Object.keys(body).filter((key) => ![...CREATE_KEYS, 'status'].includes(key));
+    if (extra.length > 0) return badRequest(`property ${extra[0]} should not exist`);
+    const campaign = store.find((row) => Number(row.id) === id && row.status !== 'deleted');
+    if (!campaign) return jsonResponse({ statusCode: 404, message: 'Marketing campaign not found' }, 404);
+    if (body.name !== undefined && (typeof body.name !== 'string' || !body.name.trim()))
+      return badRequest('Name cannot be empty');
+    if (body.content !== undefined && (typeof body.content !== 'string' || !body.content.trim()))
+      return badRequest('Content cannot be empty');
+    if (body.channel !== undefined && !CHANNELS.includes(String(body.channel)))
+      return badRequest('channel must be one of the following values: email, sms, push, inapp, popup');
+    if (body.status !== undefined && !STATUSES.includes(String(body.status)))
+      return badRequest('status must be one of the following values: draft, scheduled, sent, cancelled, deleted');
+    if (body.scheduledAt !== undefined && body.scheduledAt !== null && Number.isNaN(Date.parse(String(body.scheduledAt))))
+      return badRequest('scheduledAt must be a valid ISO 8601 date string');
+    if (typeof body.name === 'string') campaign.name = body.name.trim();
+    if (typeof body.content === 'string') campaign.content = body.content.trim();
+    if (body.channel !== undefined) campaign.channel = String(body.channel);
+    if (body.status !== undefined) campaign.status = String(body.status);
+    if (body.scheduledAt !== undefined) campaign.scheduledAt = (body.scheduledAt as string | null) ?? null;
+    campaign.updatedAt = tick();
+    return jsonResponse({ statusCode: 200, message: 'Marketing campaign updated successfully', data: { ...campaign } });
+  };
+
+  // fakeBackend enruta por ruta exacta: se registra el PUT de cada id posible.
+  const putRoutes = Object.fromEntries(
+    Array.from({ length: 1000 }, (_, i) => [
+      `PUT /marketing-campaigns/${i + 1}`,
+      (init: RequestInit | undefined) => update(i + 1, init),
+    ]),
+  );
+
   const fetchMock = fakeBackend({
     '/marketing-campaigns': list,
     'POST /marketing-campaigns': create,
+    ...putRoutes,
     ...options.routes,
   });
 

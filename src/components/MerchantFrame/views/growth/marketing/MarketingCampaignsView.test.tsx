@@ -135,3 +135,125 @@ describe('MarketingCampaignsView — header (Historia 3)', () => {
     expect(onNavigate).toHaveBeenCalledWith(MARKETING_HUB_ID);
   });
 });
+
+const gridRows = () =>
+  within(screen.getByRole('table', { name: 'Marketing campaigns' }))
+    .getAllByRole('row')
+    .slice(1);
+
+describe('MarketingCampaignsView — grid (Historia 4)', () => {
+  it('lists the merchant campaigns newest first, mapped to the MarketingCampaign columns', async () => {
+    const { fetchMock } = setup();
+    expect(screen.getAllByTestId('marketing-campaigns-skeleton-row')).toHaveLength(3);
+
+    await screen.findByTestId('marketing-campaign-row-8');
+    expect(gridRows().map((row) => row.getAttribute('data-testid'))).toEqual(
+      [8, 7, 6, 5, 4, 3, 2, 1].map((id) => `marketing-campaign-row-${id}`),
+    );
+    // La campaña eliminada (baja lógica) no aparece.
+    expect(screen.queryByTestId('marketing-campaign-row-9')).not.toBeInTheDocument();
+
+    const row = screen.getByTestId('marketing-campaign-row-4');
+    expect(within(row).getByText('#4')).toBeInTheDocument();
+    expect(within(row).getByText('Christmas Eve')).toBeInTheDocument();
+    expect(within(row).getByText('PUSH')).toBeInTheDocument();
+    expect(within(row).getByText('Content of campaign 4')).toBeInTheDocument();
+    expect(screen.getByTestId('marketing-campaign-4-status')).toHaveTextContent('Scheduled');
+    expect(screen.getByTestId('marketing-campaign-4-meta')).toHaveTextContent(/^Merchant #7 · Updated /);
+    expect(screen.getByText('8 campaigns')).toBeInTheDocument();
+
+    const gridRequest = listRequestUrls(fetchMock).find((url) => url.searchParams.get('limit') === '10');
+    expect(Object.fromEntries(gridRequest!.searchParams)).toEqual({
+      page: '1',
+      limit: '10',
+      sortBy: 'createdAt',
+      sortOrder: 'DESC',
+    });
+  });
+
+  it('paginates with the server pagination', async () => {
+    const { fetchMock } = setup(Array.from({ length: 23 }, (_, i) => campaignFixture({ id: i + 1 })));
+    await waitFor(() => expect(gridRows()).toHaveLength(10));
+    expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /next/i }));
+    await waitFor(() => expect(screen.getByText('Page 2 of 3')).toBeInTheDocument());
+    const last = listRequestUrls(fetchMock).filter((url) => url.searchParams.get('limit') === '10').at(-1);
+    expect(last?.searchParams.get('page')).toBe('2');
+  });
+
+  it('shows long content as an excerpt with the full text in a tooltip', async () => {
+    const content = `${'Big weekend offer on every pizza and pasta dish. '.repeat(3)}Book now!`;
+    setup([campaignFixture({ id: 1, content })]);
+    const excerpt = await screen.findByTestId('marketing-campaign-1-content');
+    expect(excerpt.textContent).toMatch(/…$/);
+    await userEvent.hover(excerpt);
+    expect(screen.getByRole('tooltip').textContent).toBe(content);
+  });
+
+  it('changes the status from the campaign drawer: the pill and the header update', async () => {
+    const { fetchMock, store } = setup();
+    await userEvent.click(await screen.findByRole('button', { name: 'View campaign Flash sale' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Flash sale' });
+    await waitFor(() => expect(kpiValue('cancelled')).toHaveTextContent('1'));
+
+    await userEvent.click(within(within(dialog).getByRole('group', { name: 'Change status' })).getByRole('button', { name: 'Cancelled' }));
+
+    await waitFor(() => expect(screen.getByTestId('marketing-campaign-2-status')).toHaveTextContent('Cancelled'));
+    expect(screen.getByTestId('marketing-campaign-2-status')).toHaveAttribute('data-status', 'cancelled');
+    expect(within(dialog).getByTestId('campaign-detail-status')).toHaveTextContent('Cancelled');
+    expect(calledRoutes(fetchMock)).toContain('PUT /marketing-campaigns/2');
+    expect(store.find((campaign) => campaign.id === 2)?.status).toBe('cancelled');
+    expect(await screen.findByText('Campaign "Flash sale" is now CANCELLED.')).toBeInTheDocument();
+    await waitFor(() => expect(kpiValue('cancelled')).toHaveTextContent('2'));
+    expect(kpiValue('draft')).toHaveTextContent('2');
+    expect(kpiValue('active')).toHaveTextContent('6');
+  });
+
+  it('keeps the previous pill and shows the error when the status change fails', async () => {
+    setup(CAMPAIGNS, {
+      routes: {
+        'PUT /marketing-campaigns/2': () =>
+          new Response(JSON.stringify({ statusCode: 404, message: 'Marketing campaign not found' }), { status: 404 }),
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'View campaign Flash sale' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Flash sale' });
+    await userEvent.click(within(within(dialog).getByRole('group', { name: 'Change status' })).getByRole('button', { name: 'Sent' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Marketing campaign not found');
+    expect(screen.getByTestId('marketing-campaign-2-status')).toHaveTextContent('Draft');
+  });
+
+  it('shows a new campaign at the top of the grid with its Draft pill', async () => {
+    setup();
+    await screen.findByTestId('marketing-campaign-row-8');
+    await userEvent.click(screen.getByRole('button', { name: '+ CREATE CAMPAIGN' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New Campaign' });
+    await userEvent.type(within(dialog).getByLabelText('Name *'), 'Spring launch');
+    await userEvent.type(within(dialog).getByLabelText('Content *'), 'New menu is here');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create Campaign' }));
+
+    await waitFor(() => expect(gridRows()[0]).toHaveTextContent('Spring launch'));
+    expect(within(gridRows()[0]).getByText('Draft')).toBeInTheDocument();
+  });
+
+  it('shows the error state and recovers with Retry', async () => {
+    const options: CampaignsBackendOptions = { failList: 500 };
+    setup(CAMPAIGNS, options);
+    const error = await screen.findByTestId('marketing-campaigns-error');
+    expect(error).toHaveTextContent('Database unavailable');
+
+    options.failList = undefined;
+    await userEvent.click(within(error).getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByTestId('marketing-campaign-row-8')).toBeInTheDocument();
+    await waitFor(() => expect(kpiValue('active')).toHaveTextContent('7'));
+  });
+
+  it('shows the empty state and opens + CREATE CAMPAIGN from it', async () => {
+    setup([]);
+    expect(await screen.findByTestId('marketing-campaigns-empty-state')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Create the first campaign' }));
+    expect(await screen.findByRole('dialog', { name: 'New Campaign' })).toBeInTheDocument();
+  });
+});

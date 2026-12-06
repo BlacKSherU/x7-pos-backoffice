@@ -5,6 +5,7 @@ import {
   getMarketingCampaignMetrics,
   listMarketingCampaigns,
   normalizeMarketingCampaign,
+  updateMarketingCampaign,
 } from './marketing-campaigns-api';
 import {
   campaignFixture,
@@ -147,6 +148,18 @@ describe('marketing-campaigns-api — contrato del back-end (Historia 3)', () =>
       scheduled_at: '2026-12-24T10:00:00.000Z',
     });
     expect(store).toHaveLength(1);
+  });
+
+  it('updates a campaign with PUT /marketing-campaigns/:id (Historia 4)', async () => {
+    const { fetchMock, store } = createCampaignsBackend([campaignFixture({ id: 3, status: 'draft' })]);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const updated = await updateMarketingCampaign(3, { status: 'cancelled' });
+
+    expect(calledRoutes(fetchMock)).toEqual(['PUT /marketing-campaigns/3']);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ status: 'cancelled' });
+    expect(updated).toMatchObject({ id: 3, status: 'cancelled' });
+    expect(store[0].status).toBe('cancelled');
   });
 
   it('surfaces the backend validation message', async () => {

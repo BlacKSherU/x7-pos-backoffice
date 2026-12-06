@@ -136,3 +136,63 @@ export function validateCampaignForm(values: CampaignFormValues, now: Date = new
 /** Porcentaje entero de `part` sobre `total` (0 si no hay total). */
 export const percentOf = (part: number, total: number): number =>
   total > 0 ? Math.round((part / total) * 100) : 0;
+
+/** Estilo de la pill de cada estado (mismo color que su tarjeta KPI del header). */
+export const CAMPAIGN_STATUS_PILL: Record<MarketingCampaignStatus, string> = {
+  draft: 'bg-sky-50 text-sky-800 border-sky-200',
+  scheduled: 'bg-amber-50 text-amber-800 border-amber-200',
+  sent: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  cancelled: 'bg-zinc-100 text-zinc-600 border-zinc-300',
+  deleted: 'bg-red-50 text-red-700 border-red-200',
+};
+
+/** Longitud del extracto de contenido que muestra el grid. */
+export const CONTENT_EXCERPT_LENGTH = 60;
+
+/** Contenido en una línea (espacios y saltos de línea colapsados). */
+export const singleLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
+
+/**
+ * Extracto del contenido: una línea de hasta `max` caracteres, cortada en el último espacio
+ * cercano y terminada en "…". `truncated` indica si se recortó (el grid ofrece entonces el
+ * texto completo en un tooltip).
+ */
+export function contentExcerpt(
+  content: string,
+  max: number = CONTENT_EXCERPT_LENGTH,
+): { text: string; truncated: boolean } {
+  const line = singleLine(content);
+  if (line.length <= max) return { text: line, truncated: false };
+  let cut = line.slice(0, max);
+  const lastSpace = cut.lastIndexOf(' ');
+  if (lastSpace >= max - 15) cut = cut.slice(0, lastSpace);
+  return { text: `${cut.replace(/[\s.,;:!?-]+$/, '')}…`, truncated: true };
+}
+
+/**
+ * Transiciones de estado que ofrece el grid: SENT es final, una campaña cancelada solo se
+ * reabre como DRAFT y SCHEDULED exige una fecha de envío futura.
+ */
+const STATUS_TRANSITIONS: Record<MarketingCampaignStatus, readonly MarketingCampaignStatus[]> = {
+  draft: ['scheduled', 'sent', 'cancelled'],
+  scheduled: ['draft', 'sent', 'cancelled'],
+  sent: [],
+  cancelled: ['draft'],
+  deleted: [],
+};
+
+/** Motivo por el que una campaña no puede pasar a `target` (null si la transición está permitida). */
+export function statusChangeBlockReason(
+  campaign: { status: MarketingCampaignStatus; scheduled_at: string | null },
+  target: MarketingCampaignStatus,
+  now: number = Date.now(),
+): string | null {
+  if (campaign.status === target) return 'Current status.';
+  if (campaign.status === 'sent') return 'Sent campaigns are final.';
+  if (!STATUS_TRANSITIONS[campaign.status].includes(target)) return 'Cancelled campaigns can only be reopened as draft.';
+  if (target === 'scheduled') {
+    if (!campaign.scheduled_at) return 'Scheduling needs a send date.';
+    if (Date.parse(campaign.scheduled_at) <= now) return 'The send date has already passed.';
+  }
+  return null;
+}

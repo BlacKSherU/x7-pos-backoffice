@@ -9,6 +9,7 @@ import {
   type MarketingCampaignMetrics,
   type MarketingCampaignStatus,
   type PaginatedMarketingCampaigns,
+  type UpdateMarketingCampaignPayload,
 } from './marketing-campaigns-types';
 
 // API de Marketing Campaigns: controlador `marketing-campaigns` del back-end (prefijo global /api).
@@ -169,6 +170,19 @@ export async function createMarketingCampaign(payload: CreateMarketingCampaignPa
     BASE,
     { method: 'POST', body: JSON.stringify(payload) },
     'Failed to create the marketing campaign.',
+  );
+  return normalizeMarketingCampaign(json.data);
+}
+
+/** PUT /marketing-campaigns/:id — edición parcial (todos los campos opcionales, incluido status). */
+export async function updateMarketingCampaign(
+  id: number,
+  payload: UpdateMarketingCampaignPayload,
+): Promise<MarketingCampaign> {
+  const json = await apiRequest<ItemEnvelope>(
+    `${BASE}/${id}`,
+    { method: 'PUT', body: JSON.stringify(payload) },
+    'Failed to update the marketing campaign.',
   );
   return normalizeMarketingCampaign(json.data);
 }
