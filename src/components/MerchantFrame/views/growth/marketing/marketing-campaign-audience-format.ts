@@ -1,4 +1,7 @@
-import type { MarketingCampaignAudienceStatus } from './marketing-campaign-audience-types';
+import type {
+  MarketingCampaignAudience,
+  MarketingCampaignAudienceStatus,
+} from './marketing-campaign-audience-types';
 
 export interface AudienceStatusMeta {
   /** Etiqueta en mayúsculas (PENDING, SENT…), igual que en la historia. */
@@ -24,3 +27,69 @@ export const AUDIENCE_STATUS_META: Record<MarketingCampaignAudienceStatus, Audie
   failed: { label: 'FAILED', icon: 'error', dot: 'bg-red-600', pill: 'bg-red-100 text-red-800' },
   deleted: { label: 'DELETED', icon: 'delete', dot: 'bg-zinc-300', pill: 'bg-zinc-100 text-zinc-500' },
 };
+
+/** Fases de entrega del mensaje, en orden, con el campo de su timestamp en la fila. */
+export const DELIVERY_PHASES = [
+  { key: 'sent', field: 'sent_at', label: 'Sent' },
+  { key: 'delivered', field: 'delivered_at', label: 'Delivered' },
+  { key: 'opened', field: 'opened_at', label: 'Opened' },
+  { key: 'clicked', field: 'clicked_at', label: 'Clicked' },
+] as const satisfies readonly { key: string; field: keyof MarketingCampaignAudience; label: string }[];
+
+export type DeliveryPhase = (typeof DELIVERY_PHASES)[number];
+export type DeliveryPhaseKey = DeliveryPhase['key'];
+
+/**
+ * Estado de una fase en una fila:
+ * - `reached`: la fase ocurrió (tiene timestamp o el estado de la fila ya la dejó atrás).
+ * - `failed`: primera fase no alcanzada de una fila FAILED (donde se cortó la entrega).
+ * - `pending`: la fase aún no ocurrió.
+ */
+export type DeliveryPhaseState = 'reached' | 'failed' | 'pending';
+
+export interface DeliveryPhaseInfo {
+  phase: DeliveryPhase;
+  state: DeliveryPhaseState;
+  /** Timestamp ISO de la fase (null si el back-end no lo registró). */
+  at: string | null;
+}
+
+/** Fases que deja atrás cada estado (PENDING ninguna, CLICKED las cuatro; FAILED solo por timestamp). */
+const PHASES_REACHED_BY_STATUS: Record<MarketingCampaignAudienceStatus, number> = {
+  pending: 0,
+  sent: 1,
+  delivered: 2,
+  opened: 3,
+  clicked: 4,
+  failed: 0,
+  deleted: 0,
+};
+
+/** Indicador de cada fase de entrega (Sent, Delivered, Opened, Clicked) de una fila. */
+export function deliveryPhases(row: MarketingCampaignAudience): DeliveryPhaseInfo[] {
+  const reachedByStatus = PHASES_REACHED_BY_STATUS[row.status];
+  let failureMarked = false;
+  return DELIVERY_PHASES.map((phase, index): DeliveryPhaseInfo => {
+    const at = row[phase.field];
+    if (at || index < reachedByStatus) return { phase, state: 'reached', at };
+    if (row.status === 'failed' && !failureMarked) {
+      failureMarked = true;
+      return { phase, state: 'failed', at: null };
+    }
+    return { phase, state: 'pending', at: null };
+  });
+}
+
+/** "Dec 01, 2026, 10:00 AM" (hora local) o "—". */
+export function formatAudienceTimestamp(value: string | null): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
