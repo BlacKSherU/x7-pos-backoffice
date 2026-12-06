@@ -514,6 +514,23 @@ export const NavHubBar: React.FC<NavHubBarProps> = ({
   const visibleItems = authorizedItems.length > 0 ? authorizedItems : items;
 
   const handleBack = onBackToDashboard || onBack;
+
+  // Con la barra desplazada en horizontal (pantallas estrechas) la opción activa siempre queda a
+  // la vista: si está fuera del área visible se centra en ella.
+  const itemsScrollerRef = useRef<HTMLDivElement | null>(null);
+  const activeItemId = visibleItems.find(
+    (item) => item.active || (activeModuleId ? item.id === activeModuleId : false),
+  )?.id;
+  useEffect(() => {
+    const scroller = itemsScrollerRef.current;
+    const active = scroller?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!scroller || !active) return;
+    const area = scroller.getBoundingClientRect();
+    const option = active.getBoundingClientRect();
+    if (option.left < area.left || option.right > area.right) {
+      scroller.scrollLeft += option.left + option.width / 2 - (area.left + area.width / 2);
+    }
+  }, [activeItemId, visibleItems.length]);
   // Deferred scroll resets from scrollToPageTop. Cancelled on unmount: a pending
   // timer that fires after the page (or a test's jsdom) is gone throws
   // "document is not defined".
@@ -630,8 +647,13 @@ export const NavHubBar: React.FC<NavHubBarProps> = ({
           ) : null}
         </div>
 
-        {/* Center Slot: Navigation Buttons Array (Spaced & Centered in 1 Single Line) */}
-        <div className="flex items-center justify-center gap-1 sm:gap-1.5 flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex-1 min-w-0 py-0.5">
+        {/* Center Slot: Navigation Buttons Array (Spaced & Centered in 1 Single Line).
+            justify-center-safe: con más opciones de las que caben (pantallas estrechas) se alinea
+            al inicio en vez de recortar las primeras opciones fuera del área desplazable. */}
+        <div
+          ref={itemsScrollerRef}
+          className="flex items-center justify-center-safe gap-1 sm:gap-1.5 flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex-1 min-w-0 py-0.5"
+        >
           {visibleItems.map((item) => {
             const isActive = item.active || (activeModuleId ? item.id === activeModuleId : false);
             const displayLabel = item.keepLabel ? item.label : formatNavHubLabel(item.label, item.id);
