@@ -122,6 +122,7 @@ import { CollaboratorsView } from '@/modules/finance-hr/hr/views/CollaboratorsVi
 import { PayrollEntriesView } from '@/components/MerchantFrame/views/finance-hr/payrolls/PayrollEntriesView';
 import { PayrollAdjustmentsView } from '@/components/MerchantFrame/views/finance-hr/payrolls/PayrollAdjustmentsView';
 import { MarketingCampaignsView } from '@/components/MerchantFrame/views/growth/marketing/MarketingCampaignsView';
+import { MarketingAutomationActionsView } from '@/components/MerchantFrame/views/growth/marketing/MarketingAutomationActionsView';
 import { TimeEntriesView as HrTimeEntriesView } from '@/modules/finance-hr/hr/views/TimeEntriesView';
 import { ContractsView } from '@/modules/finance-hr/hr/views/ContractsView';
 import { ReservationsView } from '@/modules/restaurant-operations/reservations/views/ReservationsView';
@@ -515,6 +516,9 @@ view('billing-partner-sync', (ctx) => <BillingPartnerSyncView onNavigate={ctx.on
 
 // ---- Growth: Marketing System (la barra inferior MarketingNavHub la monta MerchantFrame) ----
 view('marketing-campaign', (ctx) => <MarketingCampaignsView onNavigate={ctx.navigateToFeature} />);
+view('marketing-automation-action', (ctx) => (
+  <MarketingAutomationActionsView onNavigate={ctx.navigateToFeature} />
+));
 
 // ---- Cuentas por pagar ----
 view('suppliers', (ctx) => <SuppliersView onNavigate={ctx.onNavigate} companyId={ctx.profile?.company_id} />);

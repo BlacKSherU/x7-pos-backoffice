@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MarketingNavHub } from './MarketingNavHub';
 import { MARKETING_FEATURE_LINKS, MARKETING_HUB_ID } from './marketing-navigation';
 import { MarketingCampaignsView } from './MarketingCampaignsView';
+import { MarketingAutomationActionsView } from './MarketingAutomationActionsView';
 import { navHubForFeature } from '@/platform/navigation/module-nav-hubs';
 import { getNavFromPath } from '@/platform/merchant-frame/merchant-routes';
 import {
@@ -92,6 +93,33 @@ describe('MarketingNavHub — Marketing Campaigns (Historia 1)', () => {
     expect(getNavFromPath('/app/marketing-system/marketing-campaign')).toEqual({
       category: 'growth',
       tab: 'marketing-campaign',
+    });
+  });
+});
+
+describe('MarketingNavHub — Automation Actions (Historia 5)', () => {
+  it('correctly styles the Automation Actions tab with the active indicator', () => {
+    const { nav } = renderHub('marketing-automation-action');
+    expect(nav).toHaveAttribute('data-active-feature', 'marketing-automation-action');
+    expectOnlyActive(nav, 'Automation Actions');
+  });
+
+  it('keeps every marketing module one click away from Automation Actions', () => {
+    const { nav, onNavigate } = renderHub('marketing-automation-action');
+    fireEvent.click(within(nav).getByRole('link', { name: 'Campaigns' }));
+    expect(onNavigate).toHaveBeenCalledWith('marketing-campaign');
+  });
+
+  it('Automation Actions is a live option of the Marketing System hub with its own view', () => {
+    const hub = navHubForFeature('marketing-automation-action');
+    expect(hub?.appId).toBe('marketing-system');
+    expect(hub?.items.find((item) => item.featureId === 'marketing-automation-action')?.live).toBe(true);
+
+    const node = renderMerchantView('marketing-automation-action', viewContext());
+    expect(isValidElement(node) && node.type).toBe(MarketingAutomationActionsView);
+    expect(getNavFromPath('/app/marketing-system/marketing-automation-action')).toEqual({
+      category: 'growth',
+      tab: 'marketing-automation-action',
     });
   });
 });
