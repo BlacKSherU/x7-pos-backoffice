@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calledRoutes, fakeBackend, jsonResponse } from '@/test/fetch';
 import {
   deleteMarketingAutomation,
+  listAllMarketingAutomations,
   listMarketingAutomations,
   normalizeMarketingAutomation,
   setMarketingAutomationActive,
@@ -138,5 +139,37 @@ describe('marketing-automations-api — contrato del back-end (Historia 10)', ()
       }),
     );
     await expect(setMarketingAutomationActive(1, true)).rejects.toThrow('Marketing automation not found');
+  });
+});
+
+describe('marketing-automations-api — todas las automatizaciones para el Quick Launch (Historia 9)', () => {
+  it('recorre GET /marketing-automations con limit=100 hasta la última página, por ID y sin duplicados', async () => {
+    const pages: Record<string, ReturnType<typeof listResponse>> = {
+      1: listResponse([backendAutomation({ id: '3' }), backendAutomation({ id: '1' })], {
+        page: 1,
+        limit: 100,
+        total: 201,
+        totalPages: 3,
+      }),
+      2: listResponse([backendAutomation({ id: '1' }), backendAutomation({ id: '2' })], {
+        page: 2,
+        limit: 100,
+        total: 201,
+        totalPages: 3,
+      }),
+      3: listResponse([backendAutomation({ id: '4' })], { page: 3, limit: 100, total: 201, totalPages: 3 }),
+    };
+    const fetchMock = fakeBackend({
+      '/marketing-automations': (_init: RequestInit | undefined, url: string) =>
+        jsonResponse(pages[new URL(url, 'http://localhost').searchParams.get('page') ?? '1']),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const all = await listAllMarketingAutomations();
+
+    expect(all.map((a) => a.id)).toEqual([1, 2, 3, 4]);
+    const urls = fetchMock.mock.calls.map(([input]) => new URL(String(input), 'http://localhost'));
+    expect(urls.map((u) => u.searchParams.get('page'))).toEqual(['1', '2', '3']);
+    expect(urls.every((u) => u.searchParams.get('limit') === '100')).toBe(true);
   });
 });

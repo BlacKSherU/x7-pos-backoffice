@@ -131,3 +131,88 @@ export function samePayload(a: string | null | undefined, b: string | null | und
   };
   return canonical(a) === canonical(b);
 }
+
+// ── Quick Launch (Historia 9) ───────────────────────────────────────────────
+
+/** Automatizaciones que se están ejecutando: active = true y sin baja lógica. */
+export const isRunning = (automation: MarketingAutomation): boolean =>
+  automation.active && automation.status === 'active';
+
+export interface TriggerTestResult {
+  trigger: MarketingAutomationTrigger;
+  /** Automatizaciones que se dispararían (activas y con ese trigger), por ID. */
+  firing: MarketingAutomation[];
+  /** Con ese trigger pero pausadas (active = false): no se disparan. */
+  paused: MarketingAutomation[];
+}
+
+/**
+ * RUN TRIGGER TEST en seco: qué automatizaciones reaccionarían al trigger elegido y con qué acción
+ * y payload. No ejecuta nada (el back-end no expone un endpoint de prueba de triggers).
+ */
+export function simulateTrigger(
+  automations: MarketingAutomation[],
+  trigger: MarketingAutomationTrigger,
+): TriggerTestResult {
+  const matching = automations
+    .filter((automation) => automation.trigger === trigger && automation.status !== 'deleted')
+    .sort((a, b) => a.id - b.id);
+  return {
+    trigger,
+    firing: matching.filter((automation) => automation.active),
+    paused: matching.filter((automation) => !automation.active),
+  };
+}
+
+/** Columnas del CSV de configuración: los campos enlazados de MarketingAutomation. */
+export const AUTOMATION_CONFIG_CSV_COLUMNS = [
+  'id',
+  'merchant_id',
+  'name',
+  'trigger',
+  'action',
+  'action_payload',
+  'active',
+  'status',
+  'created_at',
+  'updated_at',
+] as const;
+
+/**
+ * Celda CSV (RFC 4180): entre comillas si lleva coma, comillas o salto de línea. Los textos que
+ * empiezan por = + - @ se prefijan con ' para que una hoja de cálculo no los ejecute como fórmula.
+ */
+export function csvCell(value: string | number | boolean | null | undefined): string {
+  if (value === null || value === undefined) return '';
+  let text = String(value);
+  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** CSV con la configuración de las automatizaciones (cabecera + una fila por automatización). */
+export function buildAutomationsConfigCsv(automations: MarketingAutomation[]): string {
+  const rows = automations.map((automation) =>
+    AUTOMATION_CONFIG_CSV_COLUMNS.map((column) => csvCell(automation[column])).join(','),
+  );
+  return [AUTOMATION_CONFIG_CSV_COLUMNS.join(','), ...rows].join('\r\n');
+}
+
+/** Nombre del fichero exportado: marketing-automations-config-YYYY-MM-DD.csv (fecha local). */
+export function automationsConfigFilename(date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `marketing-automations-config-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.csv`;
+}
+
+/** Descarga un CSV en el navegador (UTF-8 con BOM para que Excel respete acentos). */
+export function downloadCsv(filename: string, content: string): void {
+  const blob = new Blob(['﻿', content], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}

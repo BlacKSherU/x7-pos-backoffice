@@ -16,6 +16,7 @@ import { ACTION_OPTIONS, TRIGGER_OPTIONS, automationLabel } from './marketing-au
 import { MarketingAutomationsGrid } from './MarketingAutomationsGrid';
 import { ConfirmDeleteAutomationDialog, MarketingAutomationDetailsDrawer } from './MarketingAutomationDetailsDrawer';
 import { MarketingAutomationFormDrawer } from './MarketingAutomationFormDrawer';
+import { MarketingAutomationsQuickLaunch } from './MarketingAutomationsQuickLaunch';
 
 export interface MarketingAutomationsViewProps {
   /** Navegación SPA de MerchantFrame (featureId de destino). */
@@ -32,7 +33,9 @@ const filterControlClass =
  * Workspace de Marketing Automations (/app/marketing-system/marketing-automation): título,
  * filtros (nombre, trigger, acción) y el grid de automatizaciones del merchant (Historia 10) con
  * paginación del servidor, interruptor `active` (PUT), drawer de detalle, editor (PUT) y baja
- * lógica (DELETE). La barra inferior MarketingNavHub, con AUTOMATIONS activa, la monta MerchantFrame.
+ * lógica (DELETE); debajo, el Quick Launch (Historia 9) con PAUSE ALL AUTOMATIONS, RUN TRIGGER
+ * TEST y EXPORT AUTOMATION CONFIG CSV. La barra inferior MarketingNavHub, con AUTOMATIONS activa,
+ * la monta MerchantFrame.
  */
 export const MarketingAutomationsView: React.FC<MarketingAutomationsViewProps> = () => {
   // Filtros
@@ -294,6 +297,15 @@ export const MarketingAutomationsView: React.FC<MarketingAutomationsViewProps> =
         pendingIds={pendingIds}
         hasActiveFilters={hasActiveFilters}
         onClearFilters={clearFilters}
+      />
+
+      {/* Historia 9: anclada justo encima de la MarketingNavHub mientras el área principal se desplaza. */}
+      <MarketingAutomationsQuickLaunch
+        onAutomationsChanged={(updated) => {
+          updated.forEach(applyUpdate);
+          reload();
+        }}
+        onNotify={showToast}
       />
 
       {detail && (

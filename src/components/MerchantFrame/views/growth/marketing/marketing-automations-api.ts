@@ -123,6 +123,29 @@ export async function listMarketingAutomations(
   };
 }
 
+/** Tope de páginas de listAllMarketingAutomations (100 × 50 = 5000 automatizaciones). */
+const MAX_PAGES = 50;
+
+/**
+ * Todas las automatizaciones del merchant (no borradas), recorriendo GET /marketing-automations
+ * con el límite máximo (100) hasta la última página. Ordenadas por ID y sin duplicados aunque el
+ * listado cambie entre páginas. Lo usan las acciones del Quick Launch (Historia 9).
+ */
+export async function listAllMarketingAutomations(): Promise<MarketingAutomation[]> {
+  const byId = new Map<number, MarketingAutomation>();
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const result = await listMarketingAutomations({
+      page,
+      limit: MARKETING_AUTOMATIONS_MAX_LIMIT,
+      sortBy: 'createdAt',
+      sortOrder: 'ASC',
+    });
+    for (const automation of result.data) byId.set(automation.id, automation);
+    if (!result.hasNext || result.data.length === 0) break;
+  }
+  return Array.from(byId.values()).sort((a, b) => a.id - b.id);
+}
+
 /** PUT /marketing-automations/:id — actualización parcial (name, trigger, action, actionPayload, active). */
 export async function updateMarketingAutomation(
   id: number,

@@ -1,13 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import {
   actionLabel,
+  automationsConfigFilename,
+  buildAutomationsConfigCsv,
+  csvCell,
   formatActionPayload,
   formatEnumLabel,
+  isRunning,
   parseActionPayloadInput,
   samePayload,
+  simulateTrigger,
   statusBadge,
   triggerLabel,
 } from './marketing-automations-helpers';
+import {
+  backendAutomation,
+  birthdayCoupon,
+  thankYouSms,
+  toAutomation,
+  welcomeEmail,
+} from './marketing-automations-test-utils';
 
 describe('marketing-automations-helpers — tags de enum y status (Historia 10)', () => {
   it('formatea los valores de enum como etiquetas legibles', () => {
@@ -48,5 +60,48 @@ describe('marketing-automations-helpers — tags de enum y status (Historia 10)'
     expect(samePayload('{"a":1}', '{\n  "a": 1\n}')).toBe(true);
     expect(samePayload(null, '')).toBe(true);
     expect(samePayload('{"a":1}', '{"a":2}')).toBe(false);
+  });
+});
+
+describe('marketing-automations-helpers — Quick Launch (Historia 9)', () => {
+  const automations = [welcomeEmail, birthdayCoupon, thankYouSms, backendAutomation({ id: '8', trigger: 'on_order_paid', status: 'deleted' })].map(
+    toAutomation,
+  );
+
+  it('isRunning: active = true y sin baja lógica', () => {
+    expect(automations.filter(isRunning).map((a) => a.id)).toEqual([1, 3]);
+  });
+
+  it('simulateTrigger lista las que se dispararían y las pausadas, sin las borradas', () => {
+    const paid = simulateTrigger(automations, 'on_order_paid');
+    expect(paid.firing.map((a) => a.id)).toEqual([3]);
+    expect(paid.paused).toEqual([]);
+    const birthday = simulateTrigger(automations, 'birthday');
+    expect(birthday.firing).toEqual([]);
+    expect(birthday.paused.map((a) => a.id)).toEqual([2]);
+    expect(simulateTrigger(automations, 'inactivity')).toEqual({ trigger: 'inactivity', firing: [], paused: [] });
+  });
+
+  it('csvCell escapa comas, comillas y saltos de línea y neutraliza fórmulas', () => {
+    expect(csvCell('plain')).toBe('plain');
+    expect(csvCell('a,b')).toBe('"a,b"');
+    expect(csvCell('say "hi"')).toBe('"say ""hi"""');
+    expect(csvCell('line\nbreak')).toBe('"line\nbreak"');
+    expect(csvCell('=SUM(A1)')).toBe("'=SUM(A1)");
+    expect(csvCell(null)).toBe('');
+    expect(csvCell(false)).toBe('false');
+    expect(csvCell(12)).toBe('12');
+  });
+
+  it('buildAutomationsConfigCsv: cabecera con los campos enlazados y una fila por automatización', () => {
+    const csv = buildAutomationsConfigCsv([toAutomation(birthdayCoupon)]);
+    expect(csv).toBe(
+      'id,merchant_id,name,trigger,action,action_payload,active,status,created_at,updated_at\r\n' +
+        '2,7,Birthday Coupon,birthday,assign_coupon,"{""coupon_id"":5}",false,active,2026-10-15T09:00:00.000Z,2026-10-15T09:00:00.000Z',
+    );
+  });
+
+  it('nombre del fichero con la fecha local', () => {
+    expect(automationsConfigFilename(new Date(2026, 11, 6, 23, 59))).toBe('marketing-automations-config-2026-12-06.csv');
   });
 });

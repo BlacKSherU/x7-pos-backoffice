@@ -34,6 +34,7 @@ beforeEach(ensureWebStorage);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('MarketingAutomationsView — título del workspace', () => {
@@ -203,5 +204,83 @@ describe('MarketingAutomationsView — Historia 10: fila → drawer de detalle /
     expect(screen.getByTestId('automation-3-status')).toHaveTextContent('DELETED');
     expect(screen.getByRole('switch', { name: 'Active: Thank-you SMS' })).toBeDisabled();
     expect(calledRoutes(fetchMock)).toContain('DELETE /marketing-automations/3');
+  });
+});
+
+describe('MarketingAutomationsView — Historia 9: Quick Launch', () => {
+  it('renderiza la barra después del grid, anclada encima de la barra inferior', async () => {
+    vi.stubGlobal('fetch', backend());
+    render(<MarketingAutomationsView />);
+    await screen.findByTestId('automation-row-1');
+
+    const grid = screen.getByTestId('marketing-automations-grid');
+    const toolbar = screen.getByRole('toolbar', { name: 'Marketing Automations quick launch' });
+    expect(grid.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(toolbar.className).toContain('sticky');
+    expect(toolbar.className).toContain('bottom-[56px]');
+  });
+
+  it('PAUSE ALL AUTOMATIONS pausa las activas y el grid se recarga con active = false', async () => {
+    const rows = [welcomeEmail, birthdayCoupon, thankYouSms].map((row) => ({ ...row }));
+    const pause = (id: string) => () => {
+      const row = rows.find((r) => r.id === id)!;
+      row.active = false;
+      return jsonResponse(oneResponse(row));
+    };
+    const fetchMock = backend({
+      '/marketing-automations': () => jsonResponse(listResponse(rows)),
+      'PUT /marketing-automations/1': pause('1'),
+      'PUT /marketing-automations/3': pause('3'),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MarketingAutomationsView />);
+    expect(await screen.findByRole('switch', { name: 'Active: Welcome Email' })).toHaveAttribute('aria-checked', 'true');
+
+    await userEvent.click(screen.getByRole('button', { name: 'PAUSE ALL AUTOMATIONS' }));
+    const modal = await screen.findByRole('dialog', { name: 'Pause all automations' });
+    await within(modal).findByTestId('pause-all-summary');
+    const listCallsBefore = listUrls(fetchMock).length;
+    await userEvent.click(within(modal).getByRole('button', { name: 'PAUSE ALL AUTOMATIONS' }));
+
+    expect(await within(modal).findByTestId('pause-all-result')).toHaveTextContent('Paused 2 of 2 automations.');
+    await waitFor(() => expect(listUrls(fetchMock).length).toBeGreaterThan(listCallsBefore));
+    for (const name of ['Welcome Email', 'Birthday Coupon', 'Thank-you SMS']) {
+      expect(screen.getByRole('switch', { name: `Active: ${name}` })).toHaveAttribute('aria-checked', 'false');
+    }
+  });
+
+  it('RUN TRIGGER TEST abre el modal de prueba en seco sin modificar nada', async () => {
+    const fetchMock = backend();
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MarketingAutomationsView />);
+    await screen.findByTestId('automation-row-1');
+
+    await userEvent.click(screen.getByRole('button', { name: 'RUN TRIGGER TEST' }));
+    const modal = await screen.findByRole('dialog', { name: 'Run trigger test' });
+    await userEvent.selectOptions(await within(modal).findByLabelText('Trigger'), 'on_new_customer');
+    await userEvent.click(within(modal).getByRole('button', { name: 'Run Test' }));
+
+    expect(within(modal).getByTestId('trigger-test-summary')).toHaveTextContent('1 automation would fire on On New Customer.');
+    expect(within(modal).getByTestId('trigger-test-fires-1')).toHaveTextContent('"subject": "Welcome!"');
+    expect(calledRoutes(fetchMock).every((route) => route.startsWith('GET '))).toBe(true);
+  });
+
+  it('EXPORT AUTOMATION CONFIG CSV descarga el fichero y lo confirma con un toast', async () => {
+    vi.stubGlobal('fetch', backend());
+    const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:config');
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, writable: true, value: createObjectURL });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, writable: true, value: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    render(<MarketingAutomationsView />);
+    await screen.findByTestId('automation-row-1');
+
+    await userEvent.click(screen.getByRole('button', { name: 'EXPORT AUTOMATION CONFIG CSV' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      /Exported 3 automations to marketing-automations-config-\d{4}-\d{2}-\d{2}\.csv\./,
+    );
+    expect(click).toHaveBeenCalledTimes(1);
+    const csv = await createObjectURL.mock.calls[0][0].text();
+    expect(csv.split('\r\n')).toHaveLength(4);
   });
 });
