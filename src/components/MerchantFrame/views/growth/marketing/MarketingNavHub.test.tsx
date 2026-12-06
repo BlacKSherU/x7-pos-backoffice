@@ -6,6 +6,7 @@ import { MARKETING_FEATURE_LINKS, MARKETING_HUB_ID } from './marketing-navigatio
 import { MarketingCampaignsView } from './MarketingCampaignsView';
 import { MarketingAutomationActionsView } from './MarketingAutomationActionsView';
 import { MarketingAutomationsView } from './MarketingAutomationsView';
+import { MarketingCampaignAudienceView } from './MarketingCampaignAudienceView';
 import { navHubForFeature } from '@/platform/navigation/module-nav-hubs';
 import { getNavFromPath } from '@/platform/merchant-frame/merchant-routes';
 import {
@@ -178,5 +179,28 @@ describe('MarketingNavHub — Marketing Automations (Historia 7)', () => {
 
     const node = renderMerchantView('marketing-automation', viewContext());
     expect(isValidElement(node) && node.type).toBe(MarketingAutomationsView);
+  });
+});
+
+describe('MarketingNavHub — Campaign Audience (Historia 16)', () => {
+  it('correctly styles the Campaign Audience tab as the active state', () => {
+    const { nav } = renderHub('marketing-campaign-audience');
+    expect(nav).toHaveAttribute('data-active-feature', 'marketing-campaign-audience');
+    expectOnlyActive(nav, 'Campaign Audience');
+  });
+
+  it('navigates from Campaign Audience to the other marketing modules', () => {
+    const { nav, onNavigate } = renderHub('marketing-campaign-audience');
+    fireEvent.click(within(nav).getByRole('link', { name: 'Message Logs' }));
+    expect(onNavigate).toHaveBeenCalledWith('marketing-message-log');
+  });
+
+  it('Campaign Audience is a live option of the Marketing System hub with its own view', () => {
+    const hub = navHubForFeature('marketing-campaign-audience');
+    expect(hub?.appId).toBe('marketing-system');
+    expect(hub?.items.find((item) => item.featureId === 'marketing-campaign-audience')?.live).toBe(true);
+
+    const node = renderMerchantView('marketing-campaign-audience', viewContext());
+    expect(isValidElement(node) && node.type).toBe(MarketingCampaignAudienceView);
   });
 });
