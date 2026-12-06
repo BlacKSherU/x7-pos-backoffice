@@ -67,6 +67,11 @@ const PHASES_REACHED_BY_STATUS: Record<MarketingCampaignAudienceStatus, number> 
 
 /** Indicador de cada fase de entrega (Sent, Delivered, Opened, Clicked) de una fila. */
 export function deliveryPhases(row: MarketingCampaignAudience): DeliveryPhaseInfo[] {
+  // PENDING = en cola de envío. Una fila reintentada (FAILED → PENDING) conserva el sent_at del
+  // intento fallido porque la API no permite borrarlo: no cuenta como fase alcanzada.
+  if (row.status === 'pending') {
+    return DELIVERY_PHASES.map((phase): DeliveryPhaseInfo => ({ phase, state: 'pending', at: null }));
+  }
   const reachedByStatus = PHASES_REACHED_BY_STATUS[row.status];
   let failureMarked = false;
   return DELIVERY_PHASES.map((phase, index): DeliveryPhaseInfo => {
@@ -80,7 +85,6 @@ export function deliveryPhases(row: MarketingCampaignAudience): DeliveryPhaseInf
   });
 }
 
-/** "Dec 01, 2026, 10:00 AM" (hora local) o "—". */
 /**
  * Fecha y hora por separado para las celdas de fase del grid (dos líneas): así las cuatro
  * columnas de fase caben a 1440 px sin scroll horizontal. null si el valor no es una fecha.
@@ -94,6 +98,7 @@ export function audienceTimestampParts(value: string): { date: string; time: str
   };
 }
 
+/** "Dec 01, 2026, 10:00 AM" (hora local) o "—". */
 export function formatAudienceTimestamp(value: string | null): string {
   if (!value) return '—';
   const date = new Date(value);

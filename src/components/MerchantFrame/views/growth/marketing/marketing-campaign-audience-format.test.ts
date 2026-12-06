@@ -6,6 +6,12 @@ const states = (row: Parameters<typeof deliveryPhases>[0]) =>
   Object.fromEntries(deliveryPhases(row).map((info) => [info.phase.key, info.state]));
 
 describe('Historia 14 — delivery phase indicators', () => {
+  it('a PENDING row (e.g. re-queued by RETRY FAILED DISPATCHES) shows no reached phase despite a stale sent_at', () => {
+    const phases = deliveryPhases(audienceRow({ status: 'pending', sent_at: '2026-12-01T10:00:00.000Z' }));
+    expect(phases.map((p) => p.state)).toEqual(['pending', 'pending', 'pending', 'pending']);
+    expect(phases.every((p) => p.at === null)).toBe(true);
+  });
+
   it('marks every phase with its timestamp for a clicked message', () => {
     const phases = deliveryPhases(
       audienceRow({
