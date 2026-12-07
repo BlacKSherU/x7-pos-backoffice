@@ -1,5 +1,6 @@
 import { apiRequest } from '@/shared/api/http';
 import type {
+  CreateMarketingAutomationPayload,
   MarketingAutomation,
   MarketingAutomationAction,
   MarketingAutomationListQuery,
@@ -144,6 +145,18 @@ export async function listAllMarketingAutomations(): Promise<MarketingAutomation
     if (!result.hasNext || result.data.length === 0) break;
   }
   return Array.from(byId.values()).sort((a, b) => a.id - b.id);
+}
+
+/** POST /marketing-automations — alta de una automatización del merchant autenticado. */
+export async function createMarketingAutomation(
+  payload: CreateMarketingAutomationPayload,
+): Promise<MarketingAutomation> {
+  const json = await apiRequest<Envelope<RawMarketingAutomation>>(
+    BASE,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Failed to create the marketing automation.',
+  );
+  return normalizeMarketingAutomation(json.data);
 }
 
 /** PUT /marketing-automations/:id — actualización parcial (name, trigger, action, actionPayload, active). */

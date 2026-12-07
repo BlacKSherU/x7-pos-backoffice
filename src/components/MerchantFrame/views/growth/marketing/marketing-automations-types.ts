@@ -59,6 +59,19 @@ export interface PaginatedMarketingAutomations {
 }
 
 /**
+ * Cuerpo de POST /marketing-automations (CreateMarketingAutomationDto): name, trigger y action
+ * obligatorios; actionPayload (texto JSON) y active (por defecto true) opcionales. El merchant lo
+ * toma el back-end del usuario autenticado.
+ */
+export interface CreateMarketingAutomationPayload {
+  name: string;
+  trigger: MarketingAutomationTrigger;
+  action: MarketingAutomationAction;
+  actionPayload?: string;
+  active?: boolean;
+}
+
+/**
  * Cuerpo de PUT /marketing-automations/:id (UpdateMarketingAutomationDto, todo opcional). El
  * back-end rechaza propiedades fuera del DTO (forbidNonWhitelisted): status y merchant no se envían.
  * `actionPayload: null` borra el payload.

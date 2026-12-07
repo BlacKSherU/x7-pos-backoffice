@@ -21,6 +21,8 @@ interface MarketingAutomationActionFormDrawerProps {
   /** Lanza si falla: el mensaje del back-end (p. ej. 404 de automatización) se muestra en el panel. */
   onSubmit: (payload: CreateMarketingAutomationActionPayload) => Promise<void>;
   onClose: () => void;
+  /** Sin automatizaciones a las que añadir pasos: lleva a la pantalla Automations para crear una. */
+  onCreateAutomation?: () => void;
 }
 
 interface FormErrors {
@@ -112,6 +114,7 @@ export const MarketingAutomationActionFormDrawer: React.FC<MarketingAutomationAc
   actions,
   onSubmit,
   onClose,
+  onCreateAutomation,
 }) => {
   const [automations, setAutomations] = useState<MarketingAutomationOption[]>([]);
   const [automationsLoading, setAutomationsLoading] = useState(true);
@@ -187,6 +190,7 @@ export const MarketingAutomationActionFormDrawer: React.FC<MarketingAutomationAc
     }
   };
 
+  const noAutomations = !automationsLoading && !automationsError && automations.length === 0;
   const selectedSteps = automationId ? stepsOf(automationId) : [];
   const sharedStep =
     automationId && isWholeNumber(sequence)
@@ -243,6 +247,31 @@ export const MarketingAutomationActionFormDrawer: React.FC<MarketingAutomationAc
       <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1 min-h-0 bg-[#faf8f5] font-poppins">
         <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-5">
           {submitError && <ModalFormError message={submitError} />}
+
+          {noAutomations && (
+            <div
+              role="note"
+              data-testid="automation-action-no-automations"
+              className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4"
+            >
+              <span className="material-symbols-outlined text-amber-700 text-[22px] shrink-0" aria-hidden="true">
+                info
+              </span>
+              <p className="flex-1 min-w-0 text-sm text-amber-900 leading-snug">
+                Every action belongs to an automation, and this merchant has none yet. Create an automation first,
+                then come back to add its steps.
+              </p>
+              {onCreateAutomation && (
+                <button
+                  type="button"
+                  onClick={onCreateAutomation}
+                  className="self-start sm:self-auto shrink-0 inline-flex items-center px-3 py-2 rounded-lg bg-[#ae001a] hover:bg-[#930015] text-white text-[11px] font-bold uppercase tracking-widest transition-colors cursor-pointer font-poppins"
+                >
+                  Create automation
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="bg-white p-4 sm:p-5 rounded-xl border border-[#e8e2d8] shadow-xs space-y-4">
             <SearchableSelect

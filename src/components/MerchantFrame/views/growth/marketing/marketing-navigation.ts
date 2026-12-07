@@ -18,6 +18,9 @@ export type MarketingFeatureId =
   | 'marketing-segment'
   | 'marketing-segment-rule';
 
+/** Pantalla Automations: destino del aviso "sin automatizaciones" de Automation Actions. */
+export const MARKETING_AUTOMATIONS_FEATURE_ID: MarketingFeatureId = 'marketing-automation';
+
 export interface MarketingFeatureLink {
   featureId: MarketingFeatureId;
   /** Texto de la opción en la barra inferior. */

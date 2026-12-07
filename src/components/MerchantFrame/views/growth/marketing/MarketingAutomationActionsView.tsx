@@ -14,7 +14,7 @@ import { actionTypeLabel } from './marketing-automation-actions-format';
 import { MarketingAutomationActionsHeader } from './MarketingAutomationActionsHeader';
 import { MarketingAutomationActionsGrid } from './MarketingAutomationActionsGrid';
 import { MarketingAutomationActionFormDrawer } from './MarketingAutomationActionFormDrawer';
-import { MARKETING_HUB_ID } from './marketing-navigation';
+import { MARKETING_AUTOMATIONS_FEATURE_ID, MARKETING_HUB_ID } from './marketing-navigation';
 
 export interface MarketingAutomationActionsViewProps {
   /** Navegación SPA de MerchantFrame (featureId de destino). */
@@ -136,6 +136,7 @@ export const MarketingAutomationActionsView: React.FC<MarketingAutomationActions
           actions={actions}
           onSubmit={handleCreate}
           onClose={() => setFormOpen(false)}
+          onCreateAutomation={onNavigate ? () => onNavigate(MARKETING_AUTOMATIONS_FEATURE_ID) : undefined}
         />
       )}
 

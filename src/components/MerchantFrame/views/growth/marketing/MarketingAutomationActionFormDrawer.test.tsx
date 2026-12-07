@@ -139,6 +139,32 @@ describe('MarketingAutomationActionFormDrawer (Historia 8 — + ADD AUTOMATION A
     expect(preview).toHaveTextContent('Waits 1 min 30 s before this step runs.');
   });
 
+  it('explains that an automation is needed first and links to the Automations screen', async () => {
+    vi.stubGlobal('fetch', fakeBackend({ '/marketing-automations': apiPage([]) }));
+    const onCreateAutomation = vi.fn();
+    render(
+      <MarketingAutomationActionFormDrawer
+        actions={[]}
+        onSubmit={vi.fn()}
+        onClose={vi.fn()}
+        onCreateAutomation={onCreateAutomation}
+      />,
+    );
+
+    const notice = await screen.findByTestId('automation-action-no-automations');
+    expect(notice).toHaveTextContent('this merchant has none yet');
+    await userEvent.click(within(notice).getByRole('button', { name: 'Create automation' }));
+    expect(onCreateAutomation).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not show the no-automations notice while there are automations to pick', async () => {
+    vi.stubGlobal('fetch', fakeBackend({ '/marketing-automations': apiPage(API_AUTOMATIONS) }));
+    renderDrawer();
+    await userEvent.click(screen.getByLabelText('Automation *'));
+    await screen.findByRole('option', { name: /Welcome Journey/ });
+    expect(screen.queryByTestId('automation-action-no-automations')).not.toBeInTheDocument();
+  });
+
   it('explains when the automations cannot be loaded', async () => {
     vi.stubGlobal(
       'fetch',

@@ -113,6 +113,62 @@ describe('MarketingAutomationsView — Historia 10: grid con datos reales del ba
   });
 });
 
+describe('MarketingAutomationsView — + CREATE AUTOMATION (POST)', () => {
+  it('abre el panel de alta, hace POST y recarga el grid en la primera página sin filtros', async () => {
+    const created = backendAutomation({
+      id: '4',
+      name: 'Win-back Email',
+      trigger: 'inactivity',
+      action: 'send_email',
+      actionPayload: null,
+      createdAt: '2026-12-07T10:00:00.000Z',
+    });
+    let rows = [welcomeEmail, birthdayCoupon, thankYouSms];
+    const fetchMock = backend({
+      '/marketing-automations': () => jsonResponse(listResponse(rows)),
+      'POST /marketing-automations': (init: RequestInit | undefined) => {
+        expect(JSON.parse(String(init?.body))).toEqual({
+          name: 'Win-back Email',
+          trigger: 'inactivity',
+          action: 'send_email',
+          active: true,
+        });
+        rows = [created, ...rows];
+        return jsonResponse(oneResponse(created, 'Marketing automation created successfully'), 201);
+      },
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MarketingAutomationsView />);
+    await screen.findByTestId('automation-row-1');
+
+    // Con un filtro puesto: tras el alta se limpia para que la nueva fila quede a la vista.
+    await userEvent.selectOptions(screen.getByLabelText('Filter by trigger'), 'birthday');
+    await userEvent.click(screen.getByRole('button', { name: '+ CREATE AUTOMATION' }));
+    const drawer = await screen.findByRole('dialog', { name: 'New Automation' });
+    await userEvent.type(within(drawer).getByLabelText('Name *'), 'Win-back Email');
+    await userEvent.selectOptions(within(drawer).getByLabelText('Trigger *'), 'inactivity');
+    await userEvent.selectOptions(within(drawer).getByLabelText('Action *'), 'send_email');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Create Automation' }));
+
+    expect(await screen.findByTestId('automation-row-4')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'New Automation' })).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Win-back Email created.');
+    expect(screen.getByLabelText('Filter by trigger')).toHaveValue('');
+    expect(calledRoutes(fetchMock)).toContain('POST /marketing-automations');
+    const last = listUrls(fetchMock).at(-1)!;
+    expect(last.searchParams.get('page')).toBe('1');
+    expect(last.searchParams.get('trigger')).toBeNull();
+  });
+
+  it('el aviso de tabla vacía ofrece crear la primera automatización', async () => {
+    vi.stubGlobal('fetch', backend({ '/marketing-automations': listResponse([]) }));
+    render(<MarketingAutomationsView />);
+    const empty = await screen.findByTestId('marketing-automations-empty-state');
+    await userEvent.click(within(empty).getByRole('button', { name: 'Create the first automation' }));
+    expect(await screen.findByRole('dialog', { name: 'New Automation' })).toBeInTheDocument();
+  });
+});
+
 describe('MarketingAutomationsView — Historia 10: interruptor active (PUT)', () => {
   it('el switch hace PUT { active } y refleja el valor que devuelve el back-end', async () => {
     const fetchMock = backend({

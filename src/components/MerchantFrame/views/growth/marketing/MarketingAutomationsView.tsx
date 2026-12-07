@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Toast, type ToastState } from '@/shared/components/Toast';
 import {
+  createMarketingAutomation,
   deleteMarketingAutomation,
   listMarketingAutomations,
   setMarketingAutomationActive,
   updateMarketingAutomation,
 } from './marketing-automations-api';
 import type {
+  CreateMarketingAutomationPayload,
   MarketingAutomation,
   MarketingAutomationAction,
   MarketingAutomationTrigger,
@@ -27,6 +29,7 @@ export interface MarketingAutomationsViewProps {
 
 /** Título de la pantalla, en mayúsculas como el de las otras pantallas del Marketing System. */
 export const MARKETING_AUTOMATIONS_TITLE = 'MARKETING AUTOMATIONS';
+export const CREATE_AUTOMATION_LABEL = '+ CREATE AUTOMATION';
 
 const PAGE_SIZE = 10;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -35,10 +38,10 @@ const filterControlClass =
   'h-9 px-3 rounded-lg border border-[#d5cfc4] bg-[#fcfcfb] text-xs font-semibold text-[#1d1c17] outline-none focus:border-[#ae001a] cursor-pointer font-poppins';
 
 /**
- * Workspace de Marketing Automations (/app/marketing-system/marketing-automation): título,
- * filtros (nombre, trigger, acción) y el grid de automatizaciones del merchant (Historia 10) con
- * paginación del servidor, interruptor `active` (PUT), drawer de detalle, editor (PUT) y baja
- * lógica (DELETE); debajo, el Quick Launch (Historia 9) con PAUSE ALL AUTOMATIONS, RUN TRIGGER
+ * Workspace de Marketing Automations (/app/marketing-system/marketing-automation): título con
+ * + CREATE AUTOMATION (POST), filtros (nombre, trigger, acción) y el grid de automatizaciones del
+ * merchant (Historia 10) con paginación del servidor, interruptor `active` (PUT), drawer de
+ * detalle, editor (PUT) y baja lógica (DELETE); debajo, el Quick Launch (Historia 9) con PAUSE ALL AUTOMATIONS, RUN TRIGGER
  * TEST y EXPORT AUTOMATION CONFIG CSV. La barra inferior MarketingNavHub, con AUTOMATIONS activa,
  * la monta MerchantFrame.
  */
@@ -62,6 +65,7 @@ export const MarketingAutomationsView: React.FC<MarketingAutomationsViewProps> =
   // Paneles
   const [detail, setDetail] = useState<MarketingAutomation | null>(null);
   const [editing, setEditing] = useState<MarketingAutomation | null>(null);
+  const [creating, setCreating] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<MarketingAutomation | null>(null);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const [pendingIds, setPendingIds] = useState<ReadonlySet<number>>(() => new Set());
@@ -156,6 +160,22 @@ export const MarketingAutomationsView: React.FC<MarketingAutomationsViewProps> =
     }
   };
 
+  const openCreate = () => {
+    setDetail(null);
+    setEditing(null);
+    setCreating(true);
+  };
+
+  // Alta: POST y el grid vuelve a la primera página sin filtros para que la nueva fila (la más
+  // reciente) quede a la vista.
+  const handleCreate = async (payload: CreateMarketingAutomationPayload) => {
+    const created = await createMarketingAutomation(payload);
+    setCreating(false);
+    clearFilters();
+    reload();
+    showToast(`${automationLabel(created)} created.`);
+  };
+
   // Editor: PUT con los campos cambiados; al guardar vuelve al detalle con los datos nuevos.
   const handleSubmitEdit = async (payload: UpdateMarketingAutomationPayload) => {
     if (!editing) return;
@@ -189,18 +209,27 @@ export const MarketingAutomationsView: React.FC<MarketingAutomationsViewProps> =
     >
       <header
         data-testid="marketing-automations-title"
-        className="bg-white border border-[#e8e2d8] rounded-xl shadow-sm px-5 sm:px-6 py-5 font-poppins w-full min-w-0"
+        className="bg-white border border-[#e8e2d8] rounded-xl shadow-sm px-5 sm:px-6 py-5 font-poppins w-full min-w-0 flex flex-col lg:flex-row lg:items-start justify-between gap-4"
       >
-        {onNavigate && <MarketingBackToHubButton onClick={() => onNavigate(MARKETING_HUB_ID)} />}
-        <MarketingBreadcrumb icon="smart_toy" screen="Automations" />
-        <h1 className="mt-1 text-xl md:text-2xl font-black text-[#1d1c17] tracking-tight leading-tight break-words font-poppins">
-          {MARKETING_AUTOMATIONS_TITLE}
-        </h1>
-        <p className="mt-1 text-sm text-[#5f5e5e] max-w-3xl leading-relaxed font-poppins">
-          Rules that run a marketing action (email, SMS, coupon or segment move) when a customer event occurs: a paid
-          order, a new customer, inactivity or a birthday. Pause a rule with its Active toggle or open it to review and
-          edit its configuration.
-        </p>
+        <div className="min-w-0 flex-1">
+          {onNavigate && <MarketingBackToHubButton onClick={() => onNavigate(MARKETING_HUB_ID)} />}
+          <MarketingBreadcrumb icon="smart_toy" screen="Automations" />
+          <h1 className="mt-1 text-xl md:text-2xl font-black text-[#1d1c17] tracking-tight leading-tight break-words font-poppins">
+            {MARKETING_AUTOMATIONS_TITLE}
+          </h1>
+          <p className="mt-1 text-sm text-[#5f5e5e] max-w-3xl leading-relaxed font-poppins">
+            Rules that run a marketing action (email, SMS, coupon or segment move) when a customer event occurs: a
+            paid order, a new customer, inactivity or a birthday. Pause a rule with its Active toggle or open it to
+            review and edit its configuration.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={openCreate}
+          className="self-start shrink-0 inline-flex items-center px-4 py-2 rounded-lg bg-[#ae001a] hover:bg-[#930015] text-white text-[11px] font-bold uppercase tracking-widest transition-colors cursor-pointer font-poppins"
+        >
+          {CREATE_AUTOMATION_LABEL}
+        </button>
       </header>
 
       {/* Búsqueda y filtros */}
@@ -298,6 +327,7 @@ export const MarketingAutomationsView: React.FC<MarketingAutomationsViewProps> =
         pendingIds={pendingIds}
         hasActiveFilters={hasActiveFilters}
         onClearFilters={clearFilters}
+        onCreate={openCreate}
       />
 
       {/* Historia 9: anclada justo encima de la MarketingNavHub mientras el área principal se desplaza. */}
@@ -328,6 +358,10 @@ export const MarketingAutomationsView: React.FC<MarketingAutomationsViewProps> =
           onSubmit={handleSubmitEdit}
           onClose={() => setEditing(null)}
         />
+      )}
+
+      {creating && (
+        <MarketingAutomationFormDrawer mode="create" onSubmit={handleCreate} onClose={() => setCreating(false)} />
       )}
 
       {deleteTarget && (

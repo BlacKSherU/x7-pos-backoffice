@@ -25,6 +25,8 @@ export interface MarketingAutomationsGridProps {
   pendingIds?: ReadonlySet<number>;
   hasActiveFilters?: boolean;
   onClearFilters?: () => void;
+  /** Sin automatizaciones (y sin filtros): el aviso vacío ofrece crear la primera. */
+  onCreate?: () => void;
 }
 
 const COLUMN_COUNT = 7;
@@ -56,6 +58,7 @@ export const MarketingAutomationsGrid: React.FC<MarketingAutomationsGridProps> =
   pendingIds = NO_PENDING,
   hasActiveFilters = false,
   onClearFilters,
+  onCreate,
 }) => (
   <section
     aria-label="Marketing automations grid"
@@ -130,6 +133,15 @@ export const MarketingAutomationsGrid: React.FC<MarketingAutomationsGridProps> =
                           className="text-[#ae001a] text-sm font-semibold hover:underline cursor-pointer font-poppins"
                         >
                           Clear filters
+                        </button>
+                      )}
+                      {!hasActiveFilters && onCreate && (
+                        <button
+                          type="button"
+                          onClick={onCreate}
+                          className="text-[#ae001a] text-sm font-semibold hover:underline cursor-pointer font-poppins"
+                        >
+                          Create the first automation
                         </button>
                       )}
                     </div>

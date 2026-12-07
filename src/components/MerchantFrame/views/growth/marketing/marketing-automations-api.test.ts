@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calledRoutes, fakeBackend, jsonResponse } from '@/test/fetch';
 import {
+  createMarketingAutomation,
   deleteMarketingAutomation,
   listAllMarketingAutomations,
   listMarketingAutomations,
@@ -171,5 +172,46 @@ describe('marketing-automations-api — todas las automatizaciones para el Quick
     const urls = fetchMock.mock.calls.map(([input]) => new URL(String(input), 'http://localhost'));
     expect(urls.map((u) => u.searchParams.get('page'))).toEqual(['1', '2', '3']);
     expect(urls.every((u) => u.searchParams.get('limit') === '100')).toBe(true);
+  });
+});
+
+describe('marketing-automations-api — alta', () => {
+  it('createMarketingAutomation hace POST /marketing-automations con el cuerpo del DTO y normaliza la respuesta', async () => {
+    const fetchMock = fakeBackend({
+      'POST /marketing-automations': (init: RequestInit | undefined) => {
+        expect(JSON.parse(String(init?.body))).toEqual({
+          name: 'Birthday Coupon',
+          trigger: 'birthday',
+          action: 'assign_coupon',
+          active: true,
+          actionPayload: '{"coupon_id":5}',
+        });
+        return jsonResponse(oneResponse(birthdayCoupon, 'Marketing automation created successfully'), 201);
+      },
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const created = await createMarketingAutomation({
+      name: 'Birthday Coupon',
+      trigger: 'birthday',
+      action: 'assign_coupon',
+      active: true,
+      actionPayload: '{"coupon_id":5}',
+    });
+
+    expect(calledRoutes(fetchMock)).toEqual(['POST /marketing-automations']);
+    expect(created).toMatchObject({ id: 2, name: 'Birthday Coupon', trigger: 'birthday', active: false });
+  });
+
+  it('propaga el mensaje de validación del back-end', async () => {
+    vi.stubGlobal(
+      'fetch',
+      fakeBackend({
+        'POST /marketing-automations': () => jsonResponse({ message: ['Name cannot exceed 255 characters'] }, 400),
+      }),
+    );
+    await expect(
+      createMarketingAutomation({ name: 'x'.repeat(300), trigger: 'birthday', action: 'send_email' }),
+    ).rejects.toThrow(/Name cannot exceed 255 characters/);
   });
 });

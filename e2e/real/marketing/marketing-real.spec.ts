@@ -645,6 +645,51 @@ test('Automation Actions: the grid orders steps, shows readable delays and adds 
   await shot('automation-actions-after-delete');
 });
 
+// Va después de las pruebas de Automation Actions para no alterar sus totales ni sus IDs.
+test('Automations: + CREATE AUTOMATION adds a rule that Automation Actions can extend', async () => {
+  await openScreen(screenPath('marketing-automation'));
+  await page.getByRole('button', { name: '+ CREATE AUTOMATION' }).click();
+  const form = dialog('New Automation');
+  await form.getByRole('button', { name: 'Create Automation' }).click();
+  await expect(form).toContainText('Name is required.');
+  await expect(form).toContainText('Trigger is required.');
+  await expect(form).toContainText('Action is required.');
+
+  await form.locator('#automation-name').fill('Reservation Reminder');
+  await form.locator('#automation-trigger').selectOption('on_order_paid');
+  await form.locator('#automation-action').selectOption('send_sms');
+  await form.locator('#automation-payload').fill('{ "text": "See you soon at Harbor Bistro" }');
+  await shot('automations-create-drawer', { full: false });
+  const created = waitApi('POST', /\/marketing-automations$/);
+  await form.getByRole('button', { name: 'Create Automation' }).click();
+  await created;
+  await expectToast('Reservation Reminder created.');
+  await expect(form).toHaveCount(0);
+  const grid = page.getByRole('table', { name: 'Marketing automations' });
+  await expect(grid.locator('tbody tr').first()).toContainText('Reservation Reminder');
+  await expect(page.getByLabel('Active: Reservation Reminder')).toBeChecked();
+  await expect(grid.locator('tbody tr')).toHaveCount(5);
+  await shot('automations-after-create');
+
+  // La nueva automatización ya se puede elegir al añadir un paso.
+  await openScreen(screenPath('marketing-automation-action'));
+  await page.getByRole('button', { name: '+ ADD AUTOMATION ACTION' }).click();
+  const drawer = dialog('New Automation Action');
+  await expect(drawer.getByTestId('automation-action-no-automations')).toHaveCount(0);
+  await drawer.locator('#automation-action-automation').click();
+  await page.getByRole('combobox', { name: 'Search automation' }).fill('Reservation');
+  await page.getByRole('option', { name: /Reservation Reminder/ }).click();
+  await expect(drawer.locator('#automation-action-sequence')).toHaveValue('1');
+  await expect(drawer).toContainText('First step of this automation.');
+  await drawer.locator('#automation-action-type').selectOption('send_sms');
+  const added = waitApi('POST', /\/marketing-automation-actions$/);
+  await drawer.getByRole('button', { name: 'Add Action' }).click();
+  await added;
+  await expectToast(/added as step 1 of Reservation Reminder/);
+  await expect(page.getByTestId('automation-actions-kpi-total')).toContainText('9');
+  await shot('automation-actions-after-new-automation');
+});
+
 // ---- Campaign Audience (Historias 13, 14 y 15) ----------------------------------------------
 
 test('Campaign Audience: the tracking hub header measures delivery, opens and clicks (Historia 13)', async () => {
