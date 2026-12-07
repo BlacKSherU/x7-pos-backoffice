@@ -51,24 +51,15 @@ let totalShots = 0;
 // ---- puertas de cero errores -------------------------------------------------------------
 
 const gates = { console: [] as string[], pageErrors: [] as string[], http: [] as string[], serverErrors: [] as string[] };
-const expectedFailures: Array<{ status: number; url: string; seen: number }> = [];
-const expectedFailureUrls = new Set<string>();
 const checks = { tables: 0, layoutDesktop: 0, layoutMobile: 0, fonts: 0, icons: 0, downloads: 0 };
 
-const expectFailure = (status: number, url: string) => expectedFailures.push({ status, url, seen: 0 });
-const settleExpectedFailures = () => {
-  const missing = expectedFailures.filter((e) => e.seen === 0).map((e) => `${e.status} ${e.url}`);
-  expectedFailures.length = 0;
-  expect(missing, 'provoked failures that never happened').toEqual([]);
-};
-
+// ninguna prueba provoca ya un 4xx a propósito (el selector de órdenes evita el 409 duplicado):
+// cualquier respuesta >= 400 es un fallo de la puerta
 function watch(p: Page) {
   p.on('console', (msg) => {
     const type = msg.type();
     if (type !== 'error' && type !== 'warning') return;
-    const text = msg.text();
-    if (/Failed to load resource/.test(text) && expectedFailureUrls.has(msg.location().url)) return;
-    gates.console.push(`[${type}] ${text} @ ${msg.location().url}`);
+    gates.console.push(`[${type}] ${msg.text()} @ ${msg.location().url}`);
   });
   p.on('pageerror', (err) => gates.pageErrors.push(`${err.message}\n${err.stack ?? ''}`));
   p.on('response', (res: Response) => {
@@ -76,17 +67,8 @@ function watch(p: Page) {
     if (status < 400) return;
     const url = res.url();
     const line = `${status} ${res.request().method()} ${url}`;
-    if (status >= 500) {
-      gates.serverErrors.push(line);
-      return;
-    }
-    const expected = expectedFailures.find((e) => e.status === status && new URL(url).pathname.endsWith(e.url));
-    if (expected) {
-      expected.seen += 1;
-      expectedFailureUrls.add(url);
-    } else {
-      gates.http.push(line);
-    }
+    if (status >= 500) gates.serverErrors.push(line);
+    else gates.http.push(line);
   });
 }
 
@@ -244,7 +226,6 @@ test.beforeEach(async () => {
   step = 0;
   // cada prueba arranca con las puertas limpias: un fallo anterior ya quedó reportado
   for (const list of Object.values(gates)) list.length = 0;
-  expectedFailures.length = 0;
   if (page.viewportSize()?.width !== 1440) await page.setViewportSize({ width: 1440, height: 900 });
 });
 
