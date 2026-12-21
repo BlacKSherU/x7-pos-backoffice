@@ -105,6 +105,78 @@ INSERT INTO marketing_campaign_audience (id, marketing_campaign_id, customer_id,
   (10, 3, 2, 'pending', NULL, NULL, NULL, NULL, NULL, NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days'),
   (11, 9, 7, 'delivered', NOW() - INTERVAL '4 days', NOW() - INTERVAL '4 days' + INTERVAL '1 minute', NULL, NULL, NULL, NOW() - INTERVAL '4 days', NOW() - INTERVAL '4 days');
 
+-- Message logs ----------------------------------------------------------------------------
+-- Downtown: 12 visibles (la 13 está borrada; la 14 es de Uptown).
+--   Canales: EMAIL 5 · SMS 3 · PUSH 2 · INAPP 2
+--   Estados: SENT 2 · DELIVERED 4 · OPENED 2 · CLICKED 2 · BOUNCED 2
+--   Origen: campaña 8 · automatización 4 · 3 logs con más de 90 días (para PURGE ARCHIVED LOGS)
+INSERT INTO marketing_message_logs (id, campaign_id, automation_id, customer_id, channel, status, sent_at, metadata, record_status, created_at, updated_at) VALUES
+  (1, 1, NULL, 1, 'email', 'clicked', NOW() - INTERVAL '10 days', '{"subject":"Spring Menu Launch","provider":{"name":"sendgrid","messageId":"sg-0001","response":{"code":250,"text":"OK queued"}},"links":["https://harborbistro.example/menu","https://harborbistro.example/book"],"utm":{"source":"email","campaign":"spring-menu"}}', 'active', NOW() - INTERVAL '10 days', NOW() - INTERVAL '9 days'),
+  (2, 1, NULL, 2, 'email', 'opened', NOW() - INTERVAL '10 days', '{"subject":"Spring Menu Launch","provider":{"name":"sendgrid","messageId":"sg-0002"},"opens":2}', 'active', NOW() - INTERVAL '10 days', NOW() - INTERVAL '8 days'),
+  (3, 1, NULL, 3, 'email', 'delivered', NOW() - INTERVAL '10 days', '{"subject":"Spring Menu Launch"}', 'active', NOW() - INTERVAL '10 days', NOW() - INTERVAL '10 days'),
+  (4, 1, NULL, 4, 'email', 'bounced', NOW() - INTERVAL '10 days', '{"subject":"Spring Menu Launch","bounce":{"type":"hard","smtp":"550 5.1.1 The email account that you tried to reach does not exist. Please try double-checking the recipient email address for typos or unnecessary spaces."}}', 'active', NOW() - INTERVAL '10 days', NOW() - INTERVAL '10 days'),
+  (5, 2, NULL, 1, 'sms', 'delivered', NOW() - INTERVAL '3 days', '{"gateway":"twilio","sid":"SM000005","segments":1}', 'active', NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days'),
+  (6, 2, NULL, 2, 'sms', 'bounced', NOW() - INTERVAL '3 days', 'Carrier rejected the message: invalid phone number (error 21211)', 'active', NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days'),
+  (7, 2, NULL, 6, 'sms', 'clicked', NOW() - INTERVAL '3 days', '{"gateway":"twilio","sid":"SM000007","shortLink":"https://hb.example/s/happy"}', 'active', NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days'),
+  (8, 7, NULL, 5, 'push', 'sent', NOW() - INTERVAL '120 days', NULL, 'active', NOW() - INTERVAL '120 days', NOW() - INTERVAL '120 days'),
+  (9, NULL, 1, 5, 'email', 'delivered', NOW() - INTERVAL '95 days', '{"template_id":1,"subject":"Welcome to Harbor Bistro!"}', 'active', NOW() - INTERVAL '95 days', NOW() - INTERVAL '95 days'),
+  (10, NULL, 2, 3, 'push', 'opened', NOW() - INTERVAL '200 days', '{"title":"Happy birthday!","coupon":"BDAY20"}', 'active', NOW() - INTERVAL '200 days', NOW() - INTERVAL '200 days'),
+  (11, NULL, 4, 6, 'inapp', 'delivered', NOW() - INTERVAL '1 day', '{"template_id":4,"placement":"order-confirmation","variants":[{"id":"a","weight":50},{"id":"b","weight":50}]}', 'active', NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day'),
+  (12, NULL, 4, 4, 'inapp', 'sent', NOW() - INTERVAL '2 hours', '[]', 'active', NOW() - INTERVAL '2 hours', NOW() - INTERVAL '2 hours'),
+  (13, 1, NULL, 6, 'email', 'delivered', NOW() - INTERVAL '10 days', '{"subject":"deleted"}', 'deleted', NOW() - INTERVAL '10 days', NOW() - INTERVAL '5 days'),
+  (14, 9, NULL, 7, 'email', 'delivered', NOW() - INTERVAL '4 days', '{"subject":"Uptown only"}', 'active', NOW() - INTERVAL '4 days', NOW() - INTERVAL '4 days');
+
+-- Cupones, órdenes y redenciones ----------------------------------------------------------
+INSERT INTO marketing_coupons (id, merchant_id, code, type, amount, percentage, max_uses, max_uses_per_customer, valid_from, valid_until, min_order_amount, applies_to, status, created_at, updated_at) VALUES
+  (1, 2, 'WELCOME10', 'fixed', 10.00, NULL, 500, 1, NOW() - INTERVAL '60 days', NOW() + INTERVAL '60 days', 20.00, 'order', 'active', NOW() - INTERVAL '60 days', NOW() - INTERVAL '60 days'),
+  (2, 2, 'BDAY20', 'percentage', NULL, 20, NULL, 1, NOW() - INTERVAL '60 days', NOW() + INTERVAL '300 days', NULL, 'order', 'active', NOW() - INTERVAL '60 days', NOW() - INTERVAL '60 days'),
+  (3, 2, 'HAPPY5', 'fixed', 5.00, NULL, NULL, NULL, NOW() - INTERVAL '30 days', NULL, NULL, 'order', 'active', NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days'),
+  (4, 3, 'UPTOWN12', 'fixed', 12.00, NULL, NULL, NULL, NULL, NULL, NULL, 'order', 'active', NOW() - INTERVAL '10 days', NOW() - INTERVAL '10 days');
+
+-- Órdenes 1-6 de Downtown (collaborator 1), 7 de Uptown.
+--   3 cancelada · 4 con discount_total (3.00) menor que lo redimido (5.00) · 5 es de la clienta 1
+--   pero la redención dice cliente 6 · 6 redimida dos veces con WELCOME10.
+INSERT INTO orders (id, merchant_id, collaborator_id, type, status, customer_id, order_number, subtotal, tax_total, discount_total, tip_total, total, paid_total, balance_due, is_paid, created_at, closed_at, updated_at) VALUES
+  (1, 2, 1, 'dine_in', 'paid', 1, 'D-1001', 58.00, 4.40, 10.00, 0, 52.40, 52.40, 0, true, NOW() - INTERVAL '9 days', NOW() - INTERVAL '9 days', NOW() - INTERVAL '9 days'),
+  (2, 2, 1, 'take_out', 'paid', 2, 'D-1002', 42.50, 3.40, 8.50, 0, 37.40, 37.40, 0, true, NOW() - INTERVAL '8 days', NOW() - INTERVAL '8 days', NOW() - INTERVAL '8 days'),
+  (3, 2, 1, 'dine_in', 'cancelled', 3, 'D-1003', 25.00, 2.00, 5.00, 0, 22.00, 0, 0, false, NOW() - INTERVAL '6 days', NULL, NOW() - INTERVAL '6 days'),
+  (4, 2, 1, 'dine_in', 'paid', 4, 'D-1004', 30.00, 2.40, 3.00, 0, 29.40, 29.40, 0, true, NOW() - INTERVAL '5 days', NOW() - INTERVAL '5 days', NOW() - INTERVAL '5 days'),
+  (5, 2, 1, 'delivery', 'paid', 1, 'D-1005', 78.75, 6.30, 15.75, 0, 69.30, 69.30, 0, true, NOW() - INTERVAL '4 days', NOW() - INTERVAL '4 days', NOW() - INTERVAL '4 days'),
+  (6, 2, 1, 'dine_in', 'paid', 5, 'D-1006', 64.00, 5.12, 20.00, 0, 49.12, 49.12, 0, true, NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days'),
+  (7, 3, 2, 'dine_in', 'paid', 7, 'U-2001', 40.00, 3.20, 12.00, 0, 31.20, 31.20, 0, true, NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days');
+
+-- Redenciones de Downtown: 7 activas (SUM discount_applied = 64.25), la 8 borrada; la 9 es de Uptown.
+INSERT INTO marketing_coupon_redemptions (id, coupon_id, order_id, customer_id, redeemed_at, discount_applied, status, created_at, updated_at) VALUES
+  (1, 1, 1, 1, NOW() - INTERVAL '9 days', 10.00, 'active', NOW() - INTERVAL '9 days', NOW() - INTERVAL '9 days'),
+  (2, 2, 2, 2, NOW() - INTERVAL '8 days', 8.50, 'active', NOW() - INTERVAL '8 days', NOW() - INTERVAL '8 days'),
+  (3, 3, 3, 3, NOW() - INTERVAL '6 days', 5.00, 'active', NOW() - INTERVAL '6 days', NOW() - INTERVAL '6 days'),
+  (4, 3, 4, 4, NOW() - INTERVAL '5 days', 5.00, 'active', NOW() - INTERVAL '5 days', NOW() - INTERVAL '5 days'),
+  (5, 2, 5, 6, NOW() - INTERVAL '4 days', 15.75, 'active', NOW() - INTERVAL '4 days', NOW() - INTERVAL '4 days'),
+  (6, 1, 6, 5, NOW() - INTERVAL '2 days', 10.00, 'active', NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days'),
+  (7, 1, 6, 5, NOW() - INTERVAL '2 days' + INTERVAL '1 minute', 10.00, 'active', NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days'),
+  (8, 1, 2, 2, NOW() - INTERVAL '8 days', 0.10, 'deleted', NOW() - INTERVAL '8 days', NOW() - INTERVAL '7 days'),
+  (9, 4, 7, 7, NOW() - INTERVAL '3 days', 12.00, 'active', NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days');
+
+-- Segmentos y reglas ----------------------------------------------------------------------
+-- Downtown: 5 visibles (3 automatic, 2 manual; la 6 está borrada; la 7 es de Uptown).
+INSERT INTO marketing_segments (id, merchant_id, name, type, status, created_at, updated_at) VALUES
+  (1, 2, 'San Francisco Locals', 'automatic', 'active', NOW() - INTERVAL '40 days', NOW() - INTERVAL '10 days'),
+  (2, 2, 'VIP Diners', 'manual', 'active', NOW() - INTERVAL '35 days', NOW() - INTERVAL '5 days'),
+  (3, 2, 'Lapsed Guests', 'automatic', 'active', NOW() - INTERVAL '30 days', NOW() - INTERVAL '30 days'),
+  (4, 2, 'Gmail Subscribers', 'automatic', 'active', NOW() - INTERVAL '20 days', NOW() - INTERVAL '20 days'),
+  (5, 2, 'Weekend brunch regulars who booked at least twice during the spring tasting menu season', 'manual', 'active', NOW() - INTERVAL '3 days', NOW() - INTERVAL '1 day'),
+  (6, 2, 'Old Segment (deleted)', 'manual', 'deleted', NOW() - INTERVAL '90 days', NOW() - INTERVAL '60 days'),
+  (7, 3, 'Uptown Regulars', 'automatic', 'active', NOW() - INTERVAL '10 days', NOW() - INTERVAL '10 days');
+
+INSERT INTO marketing_segment_rules (id, segment_id, field, operator, value, status, created_at, updated_at) VALUES
+  (1, 1, 'city', '=', 'San Francisco', 'active', NOW() - INTERVAL '40 days', NOW() - INTERVAL '40 days'),
+  (2, 2, 'name', 'IN', 'Olivia Martinez, Noah Kim', 'active', NOW() - INTERVAL '35 days', NOW() - INTERVAL '35 days'),
+  (3, 4, 'email', 'LIKE', '%@gmail.com', 'active', NOW() - INTERVAL '20 days', NOW() - INTERVAL '20 days'),
+  (4, 5, 'email', 'LIKE', '%guests-e2e.com', 'active', NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days'),
+  (5, 5, 'name', '!=', 'Lucas Rossi', 'active', NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days'),
+  (6, 3, 'city', '=', 'Oakland', 'deleted', NOW() - INTERVAL '30 days', NOW() - INTERVAL '29 days'),
+  (7, 7, 'city', '=', 'San Francisco', 'active', NOW() - INTERVAL '10 days', NOW() - INTERVAL '10 days');
+
 -- Secuencias -------------------------------------------------------------------------------
 SELECT setval(pg_get_serial_sequence('company', 'id'), (SELECT MAX(id) FROM company));
 SELECT setval(pg_get_serial_sequence('merchant', 'id'), (SELECT MAX(id) FROM merchant));
@@ -115,5 +187,11 @@ SELECT setval(pg_get_serial_sequence('marketing_campaigns', 'id'), (SELECT MAX(i
 SELECT setval(pg_get_serial_sequence('marketing_automations', 'id'), (SELECT MAX(id) FROM marketing_automations));
 SELECT setval(pg_get_serial_sequence('marketing_automation_actions', 'id'), (SELECT MAX(id) FROM marketing_automation_actions));
 SELECT setval(pg_get_serial_sequence('marketing_campaign_audience', 'id'), (SELECT MAX(id) FROM marketing_campaign_audience));
+SELECT setval(pg_get_serial_sequence('marketing_message_logs', 'id'), (SELECT MAX(id) FROM marketing_message_logs));
+SELECT setval(pg_get_serial_sequence('marketing_coupons', 'id'), (SELECT MAX(id) FROM marketing_coupons));
+SELECT setval(pg_get_serial_sequence('orders', 'id'), (SELECT MAX(id) FROM orders));
+SELECT setval(pg_get_serial_sequence('marketing_coupon_redemptions', 'id'), (SELECT MAX(id) FROM marketing_coupon_redemptions));
+SELECT setval(pg_get_serial_sequence('marketing_segments', 'id'), (SELECT MAX(id) FROM marketing_segments));
+SELECT setval(pg_get_serial_sequence('marketing_segment_rules', 'id'), (SELECT MAX(id) FROM marketing_segment_rules));
 
 COMMIT;

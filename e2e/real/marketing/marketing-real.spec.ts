@@ -32,6 +32,9 @@ const SECTIONS = [
   'Automations:',
   'Automation Actions:',
   'Campaign Audience:',
+  'Message Logs:',
+  'Coupon Redemptions:',
+  'Segments:',
   'Consistency:',
   'every marketing screen',
 ];
@@ -177,6 +180,16 @@ const NAV_LINKS: Array<[label: string, featureId: string]> = [
   ['Segments', 'marketing-segment'],
   ['Segment Rules', 'marketing-segment-rule'],
 ];
+/** Pantallas con vista propia: [opción de la NavHub, featureId, data-testid de la vista]. */
+const LIVE_SCREENS = [
+  ['Campaigns', 'marketing-campaign', 'marketing-campaigns-view'],
+  ['Automation Actions', 'marketing-automation-action', 'marketing-automation-actions-view'],
+  ['Automations', 'marketing-automation', 'marketing-automations-view'],
+  ['Campaign Audience', 'marketing-campaign-audience', 'marketing-campaign-audience-view'],
+  ['Message Logs', 'marketing-message-log', 'marketing-message-logs-view'],
+  ['Coupon Redemptions', 'marketing-coupon-redemption', 'marketing-coupon-redemptions-view'],
+  ['Segments', 'marketing-segment', 'marketing-segments-view'],
+] as const;
 const textWithoutIcons = (els: Element[]) =>
   els.map((el) => {
     if (el.getAttribute('aria-label')) return el.getAttribute('aria-label');
@@ -273,7 +286,7 @@ test.afterAll(async () => {
 
 // ---- Login y hub ---------------------------------------------------------------------------
 
-test('the merchant admin opens the Marketing System hub with its four live screens', async () => {
+test('the merchant admin opens the Marketing System hub with its live screens', async () => {
   await openScreen(MARKETING_HUB);
   const title = page.locator('main h1').first();
   await expect(title).toHaveText('Marketing System Command Hub');
@@ -290,21 +303,16 @@ test('the merchant admin opens the Marketing System hub with its four live scree
 // ---- NavHub (Historias 1, 5, 7 y 16) -------------------------------------------------------
 
 test('NavHub: one persistent bar on every marketing screen with the open screen highlighted', async () => {
-  // Las cuatro pantallas con vista propia (historias 1, 5, 7 y 16)
-  for (const [label, featureId, testId] of [
-    ['Campaigns', 'marketing-campaign', 'marketing-campaigns-view'],
-    ['Automation Actions', 'marketing-automation-action', 'marketing-automation-actions-view'],
-    ['Automations', 'marketing-automation', 'marketing-automations-view'],
-    ['Campaign Audience', 'marketing-campaign-audience', 'marketing-campaign-audience-view'],
-  ] as const) {
+  // Las siete pantallas con vista propia (historias 1, 5, 7, 16, 17, 21 y 28)
+  for (const [label, featureId, testId] of LIVE_SCREENS) {
     await openScreen(screenPath(featureId));
     await expect(page.getByTestId(testId)).toBeVisible();
     await expectNavBar(label);
     await expectSymbol(navLink(label).locator('.material-symbols-outlined'));
     await shot(`navhub-${featureId}`, { full: false });
   }
-  // Las 5 que siguen en desarrollo conservan la barra (y el contexto) con su opción activa
-  for (const [label, featureId] of NAV_LINKS.slice(4)) {
+  // Las que siguen en desarrollo (Coupons y Segment Rules) conservan la barra con su opción activa
+  for (const [label, featureId] of NAV_LINKS.filter(([, id]) => !LIVE_SCREENS.some(([, live]) => live === id))) {
     await openScreen(screenPath(featureId));
     await expect(page.getByText(/In Development/i).first()).toBeVisible();
     await expectNavBar(label);
@@ -336,6 +344,9 @@ const SCREEN_HEADERS: Record<string, string> = {
   Automations: 'marketing-automations-title',
   'Automation Actions': 'marketing-automation-actions-header',
   'Campaign Audience': 'marketing-campaign-audience-header',
+  'Message Logs': 'marketing-message-logs-header',
+  'Coupon Redemptions': 'marketing-coupon-redemptions-header',
+  Segments: 'marketing-segments-header',
 };
 const screenHeader = (screenName: string) => page.getByTestId(SCREEN_HEADERS[screenName]);
 const expectScreenChrome = async (screenName: string, title: string) => {
@@ -783,15 +794,104 @@ test('Campaign Audience: quick launch exports the log, retries failed dispatches
   await shot('audience-after-clear');
 });
 
+// ---- Message Logs, Coupon Redemptions y Segments (Historias 17-28) --------------------------
+
+test('Message Logs: audit hub metrics, channel badges and links back to the source (Historias 17-20)', async () => {
+  await openScreen(screenPath('marketing-message-log'));
+  await expectScreenChrome('Message Logs', 'MARKETING MESSAGE LOGS AUDIT HUB');
+  await expectNavBar('Message Logs');
+  const view = page.getByTestId('marketing-message-logs-view');
+  // 12 logs de Downtown (sin el borrado ni el de Uptown): 8 entregados, 2 rebotados
+  await expect(view).toContainText('66.7%');
+  await expect(view).toContainText('16.7%');
+  await expect(view).toContainText('12 logs · 2 bounced');
+  await expect(view).not.toContainText('Uptown only');
+  await expect(page.getByTestId('marketing-message-logs-quick-launch')).toBeVisible();
+  await shot('message-logs');
+
+  // PURGE ARCHIVED LOGS (retención 90 días por defecto) propone los 3 logs antiguos
+  await page.getByRole('button', { name: /PURGE ARCHIVED LOGS/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('3 logs sent before');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
+  // Campaign ID → Campaigns con esa campaña abierta
+  await view.locator('a[href*="campaignId=2"]').first().click();
+  await expect(page).toHaveURL(/marketing-campaign\?campaignId=2$/);
+  await expect(page.getByRole('dialog')).toContainText('Happy Hour SMS Blast');
+  await settle();
+
+  // Automation ID → Automations con esa automatización abierta
+  await openScreen(screenPath('marketing-message-log'));
+  await page.getByTestId('marketing-message-logs-view').locator('a[href*="automationId=4"]').first().click();
+  await expect(page).toHaveURL(/marketing-automation\?automationId=4$/);
+  await expect(page.getByRole('dialog')).toContainText('Post-Order Thank You');
+  await settle();
+});
+
+test('Coupon Redemptions: discount liability, order links and reconciliation (Historias 21-24)', async () => {
+  await openScreen(screenPath('marketing-coupon-redemption'));
+  await expectScreenChrome('Coupon Redemptions', 'COUPON REDEMPTIONS RECONCILIATION HUB');
+  await expectNavBar('Coupon Redemptions');
+  const view = page.getByTestId('marketing-coupon-redemptions-view');
+  // 7 redenciones activas de Downtown: SUM(discount_applied) = 64.25
+  await expect(view).toContainText('$64.25');
+  await expect(view).toContainText('7 redemptions');
+  await expect(view).not.toContainText('UPTOWN12');
+  await expect(page.getByTestId('marketing-coupon-redemptions-quick-launch')).toBeVisible();
+  await shot('coupon-redemptions');
+
+  // Order ID → detalle de la orden
+  await view.locator('a[href$="orderId=5"]').first().click();
+  await expect(page).toHaveURL(/orderId=5$/);
+  await expect(page.getByRole('dialog')).toContainText('Order D-1005');
+  await expect(page.getByRole('dialog')).toContainText('Customer mismatch');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // RECONCILE WITH ORDERS: 2 conciliadas, 5 con discrepancias (duplicado ×2, cliente, importe, cancelada)
+  await page.getByRole('button', { name: /RECONCILE WITH ORDERS/ }).click();
+  await expect(page.getByText('Reconciled 2 of 7 redemptions · 5 with discrepancies.')).toBeVisible();
+  await expect(page.getByRole('dialog')).toContainText('is CANCELLED');
+  await shot('coupon-redemptions-reconcile', { full: false });
+  await page.keyboard.press('Escape');
+  await settle();
+});
+
+test('Segments: configuration hub counts, type tags and rules manager (Historias 25-28)', async () => {
+  await openScreen(screenPath('marketing-segment'));
+  await expectScreenChrome('Segments', 'MARKETING SEGMENTS CONFIGURATION HUB');
+  await expectNavBar('Segments');
+  const view = page.getByTestId('marketing-segments-view');
+  // 5 activos (3 automatic, 2 manual) y los 6 clientes de Downtown cubiertos
+  await expect(view).toContainText('6 of 6 customers');
+  await expect(view).toContainText('5 active segments');
+  await expect(view).not.toContainText('Uptown Regulars');
+  await expect(view).not.toContainText('Old Segment');
+  await expect(page.getByTestId('marketing-segments-quick-launch')).toBeVisible();
+  await shot('segments');
+
+  // Clic en la fila → gestor de reglas del segmento
+  await view.getByText('VIP Diners', { exact: true }).click();
+  const drawer = page.getByRole('dialog');
+  await expect(drawer).toContainText('2 of 6 customers');
+  await expect(drawer).toContainText('Olivia Martinez');
+  await shot('segments-rules-manager', { full: false });
+  await page.keyboard.press('Escape');
+  await settle();
+});
+
 // ---- Consistencia entre pantallas ----------------------------------------------------------
 
-test('Consistency: the four marketing screens share the same header and quick launch look', async () => {
+test('Consistency: the marketing screens share the same header and quick launch look', async () => {
   const looks: Record<string, unknown> = {};
   for (const [featureId, screenName, toolbar] of [
     ['marketing-campaign', 'Campaigns', 'marketing-campaigns-quick-launch'],
     ['marketing-automation', 'Automations', 'marketing-automations-quick-launch'],
     ['marketing-automation-action', 'Automation Actions', null],
     ['marketing-campaign-audience', 'Campaign Audience', 'marketing-campaign-audience-quick-launch'],
+    ['marketing-message-log', 'Message Logs', 'marketing-message-logs-quick-launch'],
+    ['marketing-coupon-redemption', 'Coupon Redemptions', 'marketing-coupon-redemptions-quick-launch'],
+    ['marketing-segment', 'Segments', 'marketing-segments-quick-launch'],
   ] as const) {
     await openScreen(screenPath(featureId));
     const header = screenHeader(screenName);
@@ -839,11 +939,11 @@ test('every marketing screen fits a 390 px phone without horizontal scroll', asy
   };
   await openOnPhone(MARKETING_HUB);
   await shot('mobile-marketing-hub');
-  for (const [label, featureId] of NAV_LINKS.slice(0, 4)) {
+  for (const [label, featureId] of LIVE_SCREENS) {
     await openOnPhone(screenPath(featureId));
     await expect(navLink(label)).toHaveAttribute('aria-current', 'page');
     await shot(`mobile-${featureId}`);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  expect(checks.layoutMobile).toBe(5);
+  expect(checks.layoutMobile).toBe(1 + LIVE_SCREENS.length);
 });
