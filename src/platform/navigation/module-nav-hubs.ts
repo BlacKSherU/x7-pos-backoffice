@@ -462,7 +462,7 @@ export const MODULE_NAV_HUBS: ModuleNavHub[] = [
       { featureId: 'marketing-campaign-audience', label: 'Target Campaign Audiences', icon: 'groups', live: true, description: 'Filter customer recipient pools by dining frequency, average check size, preferred categories, and channel preferences.' },
       { featureId: 'marketing-coupon', label: 'Promotional Marketing Coupons', icon: 'confirmation_number', live: false, description: 'Generate campaign promo codes, first-time diner incentives, limited-time holiday offers, and tracking tags.' },
       { featureId: 'marketing-coupon-redemption', label: 'Marketing Coupon Redemptions', icon: 'redeem', live: false, description: 'Analyze redeemed promotional offers, revenue generated per coupon campaign, and average ticket lift.' },
-      { featureId: 'marketing-message-log', label: 'Marketing Message Dispatch Log', icon: 'forum', live: false, description: 'Inspect SMS gateway responses, email deliverability rates, customer unsubscribes, and message error logs.' },
+      { featureId: 'marketing-message-log', label: 'Marketing Message Dispatch Log', icon: 'forum', live: true, description: 'Inspect SMS gateway responses, email deliverability rates, customer unsubscribes, and message error logs.' },
       { featureId: 'marketing-segment', label: 'Customer Segmentation Directory', icon: 'pie_chart', live: false, description: 'Build dynamic customer cohorts such as VIP diners, lunch regulars, lapsed guests, and high-frequency patrons.' },
       { featureId: 'marketing-segment-rule', label: 'Segmentation Logic & Criteria', icon: 'rule', live: false, description: 'Define granular rule conditions including last visit recency, lifetime spend thresholds, and dietary preferences.' },
     ],

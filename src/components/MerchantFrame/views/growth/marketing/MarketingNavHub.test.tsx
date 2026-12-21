@@ -12,6 +12,7 @@ import { MarketingCampaignsView } from './MarketingCampaignsView';
 import { MarketingAutomationActionsView } from './MarketingAutomationActionsView';
 import { MarketingAutomationsView } from './MarketingAutomationsView';
 import { MarketingCampaignAudienceView } from './MarketingCampaignAudienceView';
+import { MarketingMessageLogsView } from './MarketingMessageLogsView';
 import { navHubForFeature } from '@/platform/navigation/module-nav-hubs';
 import { getNavFromPath } from '@/platform/merchant-frame/merchant-routes';
 import {
@@ -218,3 +219,31 @@ describe('MarketingNavHub — Campaign Audience (Historia 16)', () => {
     expect(isValidElement(node) && node.type).toBe(MarketingCampaignAudienceView);
   });
 });
+
+describe('MarketingNavHub — Message Logs (Historia 17)', () => {
+  it('visually highlights the Message Logs tab as the active state', () => {
+    const { nav } = renderHub('marketing-message-log');
+    expect(nav).toHaveAttribute('data-active-feature', 'marketing-message-log');
+    expectOnlyActive(nav, 'Message Logs');
+  });
+
+  it('navigates seamlessly from Message Logs to the other marketing features', () => {
+    const { nav, onNavigate } = renderHub('marketing-message-log');
+    fireEvent.click(within(nav).getByRole('link', { name: 'Automations' }));
+    expect(onNavigate).toHaveBeenCalledWith('marketing-automation');
+  });
+
+  it('Message Logs is a live option of the Marketing System hub with its own view', () => {
+    const hub = navHubForFeature('marketing-message-log');
+    expect(hub?.appId).toBe('marketing-system');
+    expect(hub?.items.find((item) => item.featureId === 'marketing-message-log')?.live).toBe(true);
+
+    const node = renderMerchantView('marketing-message-log', viewContext());
+    expect(isValidElement(node) && node.type).toBe(MarketingMessageLogsView);
+    expect(getNavFromPath('/app/marketing-system/marketing-message-log')).toEqual({
+      category: 'growth',
+      tab: 'marketing-message-log',
+    });
+  });
+});
+
