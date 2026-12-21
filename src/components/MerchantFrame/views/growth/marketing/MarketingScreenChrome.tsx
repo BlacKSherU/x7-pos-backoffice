@@ -2,8 +2,9 @@ import React from 'react';
 import { MARKETING_HUB_LABEL } from './marketing-navigation';
 
 /**
- * Piezas comunes de las pantallas del Marketing System (Campaigns, Automations, Automation Actions
- * y Campaign Audience) para que las cuatro se vean igual: enlace de regreso al hub y ruta sobre
+ * Piezas comunes de las pantallas del Marketing System (Campaigns, Automations, Automation Actions,
+ * Campaign Audience, Message Logs, Coupon Redemptions y Segments) para que todas se vean igual:
+ * enlace de regreso al hub y ruta sobre
  * el título de la cabecera, y la barra Quick Launch fija encima de la MarketingNavHub.
  */
 

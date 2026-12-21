@@ -14,6 +14,7 @@ import { MarketingAutomationsView } from './MarketingAutomationsView';
 import { MarketingCampaignAudienceView } from './MarketingCampaignAudienceView';
 import { MarketingCouponRedemptionsView } from './MarketingCouponRedemptionsView';
 import { MarketingMessageLogsView } from './MarketingMessageLogsView';
+import { MarketingSegmentsView } from './MarketingSegmentsView';
 import { navHubForFeature } from '@/platform/navigation/module-nav-hubs';
 import { getNavFromPath } from '@/platform/merchant-frame/merchant-routes';
 import {
@@ -275,3 +276,29 @@ describe('MarketingNavHub — Coupon Redemptions (Historia 21)', () => {
   });
 });
 
+describe('MarketingNavHub — Segments (Historia 28)', () => {
+  it('correctly styles the Segments tab as the active state', () => {
+    const { nav } = renderHub('marketing-segment');
+    expect(nav).toHaveAttribute('data-active-feature', 'marketing-segment');
+    expectOnlyActive(nav, 'Segments');
+  });
+
+  it('navigates from Segments to the other marketing modules', () => {
+    const { nav, onNavigate } = renderHub('marketing-segment');
+    fireEvent.click(within(nav).getByRole('link', { name: 'Segment Rules' }));
+    expect(onNavigate).toHaveBeenCalledWith('marketing-segment-rule');
+  });
+
+  it('Segments is a live option of the Marketing System hub with its own view', () => {
+    const hub = navHubForFeature('marketing-segment');
+    expect(hub?.appId).toBe('marketing-system');
+    expect(hub?.items.find((item) => item.featureId === 'marketing-segment')?.live).toBe(true);
+
+    const node = renderMerchantView('marketing-segment', viewContext());
+    expect(isValidElement(node) && node.type).toBe(MarketingSegmentsView);
+    expect(getNavFromPath('/app/marketing-system/marketing-segment')).toEqual({
+      category: 'growth',
+      tab: 'marketing-segment',
+    });
+  });
+});

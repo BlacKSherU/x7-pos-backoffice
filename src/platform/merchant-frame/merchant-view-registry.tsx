@@ -125,6 +125,7 @@ import { MarketingCampaignsView } from '@/components/MerchantFrame/views/growth/
 import { MarketingAutomationActionsView } from '@/components/MerchantFrame/views/growth/marketing/MarketingAutomationActionsView';
 import { MarketingAutomationsView } from '@/components/MerchantFrame/views/growth/marketing/MarketingAutomationsView';
 import { MarketingCampaignAudienceView } from '@/components/MerchantFrame/views/growth/marketing/MarketingCampaignAudienceView';
+import { MarketingSegmentsView } from '@/components/MerchantFrame/views/growth/marketing/MarketingSegmentsView';
 import { MarketingCouponRedemptionsView } from '@/components/MerchantFrame/views/growth/marketing/MarketingCouponRedemptionsView';
 import { MarketingMessageLogsView } from '@/components/MerchantFrame/views/growth/marketing/MarketingMessageLogsView';
 import { TimeEntriesView as HrTimeEntriesView } from '@/modules/finance-hr/hr/views/TimeEntriesView';
@@ -531,6 +532,7 @@ view('marketing-coupon-redemption', (ctx) => (
   <MarketingCouponRedemptionsView onNavigate={ctx.navigateToFeature} />
 ));
 view('marketing-message-log', (ctx) => <MarketingMessageLogsView onNavigate={ctx.navigateToFeature} />);
+view('marketing-segment', (ctx) => <MarketingSegmentsView onNavigate={ctx.navigateToFeature} />);
 
 // ---- Cuentas por pagar ----
 view('suppliers', (ctx) => <SuppliersView onNavigate={ctx.onNavigate} companyId={ctx.profile?.company_id} />);
