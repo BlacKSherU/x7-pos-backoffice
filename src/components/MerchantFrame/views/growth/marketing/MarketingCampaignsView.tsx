@@ -6,6 +6,7 @@ import {
   broadcastInstantCampaign,
   bulkRescheduleCampaigns,
   createMarketingCampaign,
+  getMarketingCampaign,
   getMarketingCampaignMetrics,
   listAllMarketingCampaigns,
   listMarketingCampaigns,
@@ -28,10 +29,17 @@ import { MarketingCampaignDetailsDrawer } from './MarketingCampaignDetailsDrawer
 import { MarketingCampaignsQuickLaunch } from './MarketingCampaignsQuickLaunch';
 import { MarketingCampaignBroadcastModal, type BroadcastPayload } from './MarketingCampaignBroadcastModal';
 import { MarketingCampaignBulkRescheduleModal } from './MarketingCampaignBulkRescheduleModal';
+import { parseMarketingRecordId, readCampaignDetailsParam } from './marketing-detail-links';
 
 export interface MarketingCampaignsViewProps {
   /** Navegación SPA de MerchantFrame (featureId de destino). */
   onNavigate?: (featureId: string) => void;
+  /**
+   * Campaña cuya ficha (drawer de detalle) se abre al cargar. Si no llega, se usa el parámetro
+   * `campaignId` de la URL (/app/marketing-system/marketing-campaign?campaignId=7): así enlazan
+   * otras pantallas con una campaña (p. ej. el grid de Message Logs).
+   */
+  initialCampaignId?: number | string | null;
 }
 
 const PAGE_SIZE = 10;
@@ -49,9 +57,18 @@ const PAGE_SIZE = 10;
  * Historia 2: Quick Launch fijo al pie, debajo del grid: BROADCAST INSTANT CAMPAIGN (POST + PUT
  * a SENT), BULK RESCHEDULE (un PUT por campaña) y EXPORT CAMPAIGN ANALYTICS (CSV en el cliente
  * con todas las campañas).
+ * Historia 19: enlace directo ?campaignId=<id> (desde el grid de Message Logs) que abre la ficha
+ * de esa campaña al cargar.
  */
-export const MarketingCampaignsView: React.FC<MarketingCampaignsViewProps> = ({ onNavigate }) => {
+export const MarketingCampaignsView: React.FC<MarketingCampaignsViewProps> = ({ onNavigate, initialCampaignId }) => {
   const [reloadKey, setReloadKey] = useState(0);
+
+  // Ficha pedida por enlace directo (?campaignId=<id>): se resuelve una sola vez, al montar.
+  const [requestedCampaignId] = useState<number | null>(() =>
+    initialCampaignId !== undefined && initialCampaignId !== null
+      ? parseMarketingRecordId(initialCampaignId)
+      : readCampaignDetailsParam(window.location.search),
+  );
 
   // Métricas del header (conteos por estado y canal sobre todas las campañas)
   const [metrics, setMetrics] = useState<MarketingCampaignMetrics | null>(null);
@@ -82,6 +99,23 @@ export const MarketingCampaignsView: React.FC<MarketingCampaignsViewProps> = ({ 
   }, []);
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
+
+  // Enlace directo: GET /marketing-campaigns/:id y se abre su drawer de detalle (aunque la
+  // campaña no esté en la página visible del grid). Si no existe, se avisa con un toast.
+  useEffect(() => {
+    if (requestedCampaignId === null) return;
+    let cancelled = false;
+    getMarketingCampaign(requestedCampaignId)
+      .then((campaign) => {
+        if (!cancelled) setDetail(campaign);
+      })
+      .catch(() => {
+        if (!cancelled) showToast(`Campaign #${requestedCampaignId} was not found.`, 'error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [requestedCampaignId, showToast]);
 
   useEffect(() => {
     const seq = ++metricsSeq.current;

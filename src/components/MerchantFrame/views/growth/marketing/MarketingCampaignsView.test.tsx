@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { calledRoutes } from '@/test/fetch';
+import { calledRoutes, jsonResponse } from '@/test/fetch';
 import { MarketingCampaignsView } from './MarketingCampaignsView';
 import { MARKETING_HUB_ID } from './marketing-navigation';
 import {
@@ -437,5 +437,39 @@ describe('MarketingCampaignsView — quick launch (Historia 2)', () => {
     } finally {
       downloads.restore();
     }
+  });
+});
+
+describe('MarketingCampaignsView — enlace directo ?campaignId= (Historia 19, desde Message Logs)', () => {
+  const blackFriday = CAMPAIGNS[5];
+  const itemRoutes = {
+    '/marketing-campaigns/6': { statusCode: 200, message: 'Marketing campaign retrieved successfully', data: blackFriday },
+    '/marketing-campaigns/99': () => jsonResponse({ statusCode: 404, message: 'Marketing campaign not found' }, 404),
+  };
+
+  afterEach(() => window.history.pushState({}, '', '/'));
+
+  it('opens the details drawer of the campaign in the URL when the screen loads', async () => {
+    window.history.pushState({}, '', '/app/marketing-system/marketing-campaign?campaignId=6');
+    const { fetchMock } = setup(CAMPAIGNS, { routes: itemRoutes });
+
+    const drawer = await screen.findByRole('dialog', { name: 'Black Friday' });
+    expect(within(drawer).getByText('CAMPAIGN #6')).toBeInTheDocument();
+    expect(calledRoutes(fetchMock)).toContain('GET /marketing-campaigns/6');
+  });
+
+  it('accepts the campaign as a prop and warns when it does not exist', async () => {
+    const backend = createCampaignsBackend(CAMPAIGNS, { routes: itemRoutes });
+    vi.stubGlobal('fetch', backend.fetchMock);
+    render(<MarketingCampaignsView initialCampaignId={99} />);
+
+    expect(await screen.findByText('Campaign #99 was not found.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('does not request a single campaign without a deep link', async () => {
+    const { fetchMock } = setup(CAMPAIGNS, { routes: itemRoutes });
+    await screen.findByTestId('marketing-campaign-row-8');
+    expect(calledRoutes(fetchMock).some((route) => /\/marketing-campaigns\/\d+$/.test(route))).toBe(false);
   });
 });

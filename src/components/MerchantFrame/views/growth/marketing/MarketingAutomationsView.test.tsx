@@ -350,3 +350,38 @@ describe('MarketingAutomationsView — Historia 9: Quick Launch', () => {
     expect(csv.split('\r\n')).toHaveLength(4);
   });
 });
+
+describe('MarketingAutomationsView — enlace directo ?automationId= (Historia 19, desde Message Logs)', () => {
+  const itemRoutes: Routes = {
+    '/marketing-automations/3': oneResponse(thankYouSms, 'Marketing automation retrieved successfully'),
+    '/marketing-automations/99': () => jsonResponse({ statusCode: 404, message: 'Marketing automation not found' }, 404),
+  };
+
+  afterEach(() => window.history.pushState({}, '', '/'));
+
+  it('abre el drawer de detalle de la automatización de la URL al cargar', async () => {
+    window.history.pushState({}, '', '/app/marketing-system/marketing-automation?automationId=3');
+    const fetchMock = backend(itemRoutes);
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MarketingAutomationsView />);
+
+    expect(await screen.findByRole('dialog', { name: /Thank-you SMS/ })).toBeInTheDocument();
+    expect(calledRoutes(fetchMock)).toContain('GET /marketing-automations/3');
+  });
+
+  it('acepta la automatización por prop y avisa si no existe', async () => {
+    vi.stubGlobal('fetch', backend(itemRoutes));
+    render(<MarketingAutomationsView initialAutomationId="99" />);
+
+    expect(await screen.findByText('Automation #99 was not found.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('sin enlace directo no pide ninguna automatización suelta', async () => {
+    const fetchMock = backend(itemRoutes);
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MarketingAutomationsView />);
+    await screen.findByTestId('automation-row-1');
+    expect(calledRoutes(fetchMock).some((route) => /\/marketing-automations\/\d+$/.test(route))).toBe(false);
+  });
+});

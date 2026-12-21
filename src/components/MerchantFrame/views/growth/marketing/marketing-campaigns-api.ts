@@ -174,6 +174,15 @@ export async function createMarketingCampaign(payload: CreateMarketingCampaignPa
   return normalizeMarketingCampaign(json.data);
 }
 
+/**
+ * GET /marketing-campaigns/:id — una campaña del merchant (404 si no existe o está eliminada).
+ * La usa el enlace directo ?campaignId=<id> para abrir su ficha (p. ej. desde Message Logs).
+ */
+export async function getMarketingCampaign(id: number): Promise<MarketingCampaign> {
+  const json = await apiRequest<ItemEnvelope>(`${BASE}/${id}`, { method: 'GET' }, 'Failed to load the marketing campaign.');
+  return normalizeMarketingCampaign(json.data);
+}
+
 /** PUT /marketing-campaigns/:id — edición parcial (todos los campos opcionales, incluido status). */
 export async function updateMarketingCampaign(
   id: number,

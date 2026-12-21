@@ -3,6 +3,7 @@ import { Toast, type ToastState } from '@/shared/components/Toast';
 import {
   createMarketingAutomation,
   deleteMarketingAutomation,
+  getMarketingAutomation,
   listMarketingAutomations,
   setMarketingAutomationActive,
   updateMarketingAutomation,
@@ -21,10 +22,17 @@ import { MarketingAutomationFormDrawer } from './MarketingAutomationFormDrawer';
 import { MarketingAutomationsQuickLaunch } from './MarketingAutomationsQuickLaunch';
 import { MarketingBackToHubButton, MarketingBreadcrumb } from './MarketingScreenChrome';
 import { MARKETING_HUB_ID } from './marketing-navigation';
+import { parseMarketingRecordId, readAutomationDetailsParam } from './marketing-detail-links';
 
 export interface MarketingAutomationsViewProps {
   /** Navegación SPA de MerchantFrame (featureId de destino). */
   onNavigate?: (featureId: string) => void;
+  /**
+   * Automatización cuya ficha (drawer de detalle) se abre al cargar. Si no llega, se usa el
+   * parámetro `automationId` de la URL (/app/marketing-system/marketing-automation?automationId=3):
+   * así enlazan otras pantallas con una automatización (p. ej. el grid de Message Logs).
+   */
+  initialAutomationId?: number | string | null;
 }
 
 /** Título de la pantalla, en mayúsculas como el de las otras pantallas del Marketing System. */
@@ -43,9 +51,20 @@ const filterControlClass =
  * merchant (Historia 10) con paginación del servidor, interruptor `active` (PUT), drawer de
  * detalle, editor (PUT) y baja lógica (DELETE); debajo, el Quick Launch (Historia 9) con PAUSE ALL AUTOMATIONS, RUN TRIGGER
  * TEST y EXPORT AUTOMATION CONFIG CSV. La barra inferior MarketingNavHub, con AUTOMATIONS activa,
- * la monta MerchantFrame.
+ * la monta MerchantFrame. Enlace directo ?automationId=<id> (Historia 19, desde el grid de Message
+ * Logs): abre la ficha de esa automatización al cargar.
  */
-export const MarketingAutomationsView: React.FC<MarketingAutomationsViewProps> = ({ onNavigate }) => {
+export const MarketingAutomationsView: React.FC<MarketingAutomationsViewProps> = ({
+  onNavigate,
+  initialAutomationId,
+}) => {
+  // Ficha pedida por enlace directo (?automationId=<id>): se resuelve una sola vez, al montar.
+  const [requestedAutomationId] = useState<number | null>(() =>
+    initialAutomationId !== undefined && initialAutomationId !== null
+      ? parseMarketingRecordId(initialAutomationId)
+      : readAutomationDetailsParam(window.location.search),
+  );
+
   // Filtros
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
@@ -75,6 +94,23 @@ export const MarketingAutomationsView: React.FC<MarketingAutomationsViewProps> =
     setToast({ message, type });
     window.setTimeout(() => setToast(null), 3500);
   }, []);
+
+  // Enlace directo: GET /marketing-automations/:id y se abre su drawer de detalle (aunque no esté
+  // en la página visible del grid). Si no existe, se avisa con un toast.
+  useEffect(() => {
+    if (requestedAutomationId === null) return;
+    let cancelled = false;
+    getMarketingAutomation(requestedAutomationId)
+      .then((automation) => {
+        if (!cancelled) setDetail(automation);
+      })
+      .catch(() => {
+        if (!cancelled) showToast(`Automation #${requestedAutomationId} was not found.`, 'error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [requestedAutomationId, showToast]);
 
   // Búsqueda por nombre con debounce: vuelve a la primera página.
   useEffect(() => {

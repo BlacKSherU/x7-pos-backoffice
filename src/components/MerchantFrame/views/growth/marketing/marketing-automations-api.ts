@@ -159,6 +159,20 @@ export async function createMarketingAutomation(
   return normalizeMarketingAutomation(json.data);
 }
 
+/**
+ * GET /marketing-automations/:id — una automatización del merchant (404 si no existe o está
+ * eliminada). La usa el enlace directo ?automationId=<id> para abrir su ficha (p. ej. desde
+ * Message Logs).
+ */
+export async function getMarketingAutomation(id: number): Promise<MarketingAutomation> {
+  const json = await apiRequest<Envelope<RawMarketingAutomation>>(
+    `${BASE}/${id}`,
+    { method: 'GET' },
+    'Failed to load the marketing automation.',
+  );
+  return normalizeMarketingAutomation(json.data);
+}
+
 /** PUT /marketing-automations/:id — actualización parcial (name, trigger, action, actionPayload, active). */
 export async function updateMarketingAutomation(
   id: number,
