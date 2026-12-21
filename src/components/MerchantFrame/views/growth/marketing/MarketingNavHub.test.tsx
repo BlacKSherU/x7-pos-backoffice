@@ -12,6 +12,7 @@ import { MarketingCampaignsView } from './MarketingCampaignsView';
 import { MarketingAutomationActionsView } from './MarketingAutomationActionsView';
 import { MarketingAutomationsView } from './MarketingAutomationsView';
 import { MarketingCampaignAudienceView } from './MarketingCampaignAudienceView';
+import { MarketingCouponRedemptionsView } from './MarketingCouponRedemptionsView';
 import { MarketingMessageLogsView } from './MarketingMessageLogsView';
 import { navHubForFeature } from '@/platform/navigation/module-nav-hubs';
 import { getNavFromPath } from '@/platform/merchant-frame/merchant-routes';
@@ -243,6 +244,33 @@ describe('MarketingNavHub — Message Logs (Historia 17)', () => {
     expect(getNavFromPath('/app/marketing-system/marketing-message-log')).toEqual({
       category: 'growth',
       tab: 'marketing-message-log',
+    });
+  });
+});
+
+describe('MarketingNavHub — Coupon Redemptions (Historia 21)', () => {
+  it('correctly styles the Coupon Redemptions tab as the active state', () => {
+    const { nav } = renderHub('marketing-coupon-redemption');
+    expect(nav).toHaveAttribute('data-active-feature', 'marketing-coupon-redemption');
+    expectOnlyActive(nav, 'Coupon Redemptions');
+  });
+
+  it('navigates from Coupon Redemptions to the other marketing modules', () => {
+    const { nav, onNavigate } = renderHub('marketing-coupon-redemption');
+    fireEvent.click(within(nav).getByRole('link', { name: 'Campaigns' }));
+    expect(onNavigate).toHaveBeenCalledWith('marketing-campaign');
+  });
+
+  it('Coupon Redemptions is a live option of the Marketing System hub with its own view', () => {
+    const hub = navHubForFeature('marketing-coupon-redemption');
+    expect(hub?.appId).toBe('marketing-system');
+    expect(hub?.items.find((item) => item.featureId === 'marketing-coupon-redemption')?.live).toBe(true);
+
+    const node = renderMerchantView('marketing-coupon-redemption', viewContext());
+    expect(isValidElement(node) && node.type).toBe(MarketingCouponRedemptionsView);
+    expect(getNavFromPath('/app/marketing-system/marketing-coupon-redemption')).toEqual({
+      category: 'growth',
+      tab: 'marketing-coupon-redemption',
     });
   });
 });
